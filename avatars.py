@@ -249,12 +249,45 @@ def render_avatar(src_path, tint_hex, dest_path, force_kind=None, framed=False):
     return info | {"kind": kind, "tint": tint_hex}
 
 
+# Two slanted eyes, like the app's marks. Shapes whose body sits low get their eyes moved down.
+EYES = ("<rect x='38' y='37' width='7.5' height='17' rx='3.75' transform='rotate(-28 41.75 45.5)'/>"
+        "<rect x='53' y='34' width='7.5' height='17' rx='3.75' transform='rotate(-28 56.75 42.5)'/>")
+EYE_DY = {"teardrop": 14, "house": 12, "cloud": 6}
+DEFAULT_SHAPE = "blob"           # stand-in for a bot whose profile has no avatarShape
+
+
 def mark_svg(shape, color_hex_value):
+    """Stand-in avatar: the profile's shape in its colour, with dark eyes. Light fills
+    (off-white, gray) get a thin dark outline so they don't vanish on a white card."""
     body = MARKS["shapes"][shape]
-    return (
-        f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' "
-        f"fill='{color_hex_value}' stroke='{color_hex_value}'>{body}</svg>"
-    )
+    eyes = f"<g fill='#141518' stroke='none' transform='translate(0 {EYE_DY.get(shape, 0)})'>{EYES}</g>"
+    mark = f"<g fill='{color_hex_value}' stroke='{color_hex_value}'>{body}</g>{eyes}"
+    if _is_light_fill(color_hex_value):
+        outline = ("<defs><filter id='o' x='-20%' y='-20%' width='140%' height='140%'>"
+                   "<feMorphology operator='dilate' radius='2.4' in='SourceAlpha' result='d'/>"
+                   "<feFlood flood-color='#28292E' flood-opacity='0.55'/>"
+                   "<feComposite in2='d' operator='in'/>"
+                   "<feMerge><feMergeNode/><feMergeNode in='SourceGraphic'/></feMerge></filter></defs>")
+        mark = f"{outline}<g filter='url(#o)'>{mark}</g>"
+    return f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 108 108'>{mark}</svg>"
+
+
+def svgs_to_png(pairs, size=TILE_SIZE):
+    """Rasterize [(svg_path, png_path)] with headless Chromium (transparent background)."""
+    import base64
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as p:
+        b = p.chromium.launch(args=["--no-sandbox"])
+        pg = b.new_page(viewport={"width": size, "height": size})
+        for svg, png in pairs:
+            data = base64.b64encode(pathlib.Path(svg).read_bytes()).decode()
+            pg.set_content(f"<html><body style='margin:0;background:transparent'>"
+                           f"<img src='data:image/svg+xml;base64,{data}' "
+                           f"style='display:block;width:{size}px;height:{size}px'></body></html>")
+            pg.wait_for_timeout(50)
+            pg.screenshot(path=str(png), omit_background=True)
+        b.close()
 
 
 def resolve(agent_id, icons_dir, framed=False):
@@ -321,17 +354,20 @@ def resolve(agent_id, icons_dir, framed=False):
             "note": note or "svg used as-is",
         }
 
-    if prof.get("shape") in MARKS["shapes"] and (prof.get("color") in MARKS["colors"] or not prof.get("color")):
-        (icons_dir / f"av-{key}.svg").write_text(mark_svg(prof["shape"], tint))
-        return {
-            "kind": "mark",
-            "icon": f"av-{key}",
-            "color": tint,
-            "color_name": cname,
-            "shape": prof["shape"],
-            "note": (note + " ").strip() + "stand-in SVG (no PNG export)",
-        }
-    return {"kind": "none", "icon": None, "color": None, "profile": prof, "note": "no export and no mark"}
+    # No export: draw a stand-in from the profile's shape and colour (blob / light gray if unset).
+    shape = prof.get("shape") if prof.get("shape") in MARKS["shapes"] else DEFAULT_SHAPE
+    if shape != prof.get("shape"):
+        note = (note + "; " if note else "") + f"no known avatarShape, used {DEFAULT_SHAPE}"
+    (icons_dir / f"av-{key}.svg").write_text(mark_svg(shape, tint), encoding="utf-8")
+    return {
+        "kind": "mark",
+        "icon": f"av-{key}",
+        "color": tint,
+        "accent": accent_hex(tint),
+        "color_name": cname,
+        "shape": shape,
+        "note": (note + "; " if note else "") + "stand-in SVG (no PNG export)",
+    }
 
 
 def contact_sheet(dest, names=None):
@@ -344,14 +380,20 @@ def contact_sheet(dest, names=None):
     items = names or list_agents()
     hub = find_hub()
     items = sorted(items, key=lambda t: t[0] != hub)   # hub first
-    rendered = []
+    rendered, to_raster = [], []
     for aid, name in items:
         r = resolve(aid, tmp, framed=True)
         src = tmp / f"{r['icon']}.png" if r.get("icon") else None
         if src is None or not src.exists():
             svg = tmp / f"{r.get('icon')}.svg" if r.get("icon") else None
-            src = svg
+            if svg and svg.exists():          # stand-in mark: rasterize it so the sheet can show it
+                src = svg.with_name(svg.stem + ".mark.png")
+                to_raster.append((svg, src))
+            else:
+                src = None
         rendered.append((name, r, src))
+    if to_raster:
+        svgs_to_png(to_raster)
 
     cols = 4
     rows = max(1, -(-len(items) // cols))
@@ -388,7 +430,13 @@ def contact_sheet(dest, names=None):
         row, col = divmod(i, cols)
         x = gap + col * (cell + gap)
         y = top + gap + row * (cell + label_h + gap)
-        if src and src.exists() and src.suffix.lower() == ".png":
+        if src and src.exists() and src.name.endswith(".mark.png"):
+            # stand-in: dark tile like the exports, mark inset
+            dr.rounded_rectangle((x, y, x + cell, y + cell), 36, fill=TILE_RGB)
+            inset = int(cell * 0.12)
+            av = Image.open(src).convert("RGBA").resize((cell - 2 * inset,) * 2, Image.Resampling.LANCZOS)
+            page.paste(av, (x + inset, y + inset), av)
+        elif src and src.exists() and src.suffix.lower() == ".png":
             av = Image.open(src).convert("RGBA").resize((cell, cell), Image.Resampling.LANCZOS)
             page.paste(av, (x, y), av)
         else:
