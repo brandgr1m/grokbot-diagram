@@ -4,9 +4,9 @@ A daily picture of what your Grok Bots did: who worked on what, which bot handed
 
 Forked from [caru-ini/stack-diagram](https://github.com/caru-ini/stack-diagram) by caru-ini, and adapted for Grok Bots. The diagram style and rendering pipeline are theirs. See [Credits](#credits).
 
-![Example diagram with Grok Bot avatars](examples/example-avatars.png)
+![A real day of Grok Bots](examples/real-day.png)
 
-The example's bots and activity are made up. The avatars are real Grok Bot avatar exports, so this is how your diagram looks once your bot collects your bots' avatars.
+A real day (Dec 1, 2026) from 13 Grok Bots, with their own avatars. A smaller made-up example, which you can rebuild from this repo, is in [examples/example-avatars.png](examples/example-avatars.png).
 
 ## Use it
 
