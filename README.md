@@ -37,14 +37,18 @@ Nothing in this repo uploads or publishes anything. Your spec, avatars and PNGs 
 ## Run it yourself
 
 ```bash
-bash setup.sh                                            # venv + playwright + pillow + chromium
-.venv/bin/python discover.py                             # -> out/YYYY-MM-DD.json
-.venv/bin/python make_diagram.py out/2026-03-02.json out/2026-03-02.png             # light + dark
-.venv/bin/python make_diagram.py out/2026-03-02.json out/2026-03-02-public.png --public --no-dark
+bash setup.sh                                  # venv + playwright + pillow + chromium
+.venv/bin/python discover.py                   # writes out/<today>.json and prints the path
+D=out/$(date +%F)                              # today's file, e.g. out/2026-12-02
+# ...fill in $D.json first: lines, waiting, groups, handoffs (AGENTS.md steps 3-4)
+.venv/bin/python make_diagram.py $D.json $D.png                     # light + dark
+.venv/bin/python make_diagram.py $D.json $D-public.png --public --no-dark
 
-# the example above:
+# the made-up example:
 .venv/bin/python make_diagram.py examples/example.json out/example.png --avatars examples/avatars --no-dark
 ```
+
+`discover.py` only lists your bots. Each one starts idle in a single group, so render after you've filled in the day.
 
 Options:
 

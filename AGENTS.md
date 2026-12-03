@@ -16,11 +16,13 @@ The last line must say `SETUP OK`. If it says `SETUP FAILED`, tell your owner wh
 .venv/bin/python discover.py --user "Me"
 ```
 
-This writes `out/YYYY-MM-DD.json` with every bot on the box. The Orchestrator is the hub, and every other bot starts as `"idle": true` in one group. Use the owner's first name instead of `Me` only if they asked for it. If it says no bots were found, copy `examples/example.json` to `out/YYYY-MM-DD.json` and write the bot list by hand.
+This writes `out/YYYY-MM-DD.json` with every bot on the box, named for today's date. Use the exact path it prints in every later step. Use the owner's first name instead of `Me` only if they asked for it. If it says no bots were found, copy `examples/example.json` to `out/YYYY-MM-DD.json` and write the bot list by hand.
+
+**This file is only a starting point.** The Orchestrator is the hub, and every other bot starts as `"idle": true` in a single "Bots" group with no lines. If you rendered it now, you'd get a page of "no activity" chips; `make_diagram.py` warns you when that happens. Steps 3 and 4 fill it in.
 
 ## 3. Find out what each bot did today
 
-Open each bot's chat history and read everything from today, in the owner's time zone. Don't message the bots to ask; their histories are enough. For each bot, note:
+Read each bot's chat history from today, in the owner's time zone. Use the `agent` id that discover.py wrote for each bot (`.venv/bin/python discover.py --list` prints every id with its name). Pass that id to whatever tool you have for reading another bot's transcript or conversation. If you have no tool that reads other bots' histories, stop and tell your owner; don't guess at what the bots did. Don't message the bots to ask; their histories are enough. For each bot, note:
 
 - **What it did or produced.** Outcomes, not process. Example: "Booked the dentist for Mar 9", not "Checked the calendar and then searched for times".
 - **Anything waiting on the owner.** Only a decision or action that only the owner can take, such as approving, paying, picking, or replying.
@@ -43,10 +45,13 @@ Edit `out/YYYY-MM-DD.json`:
 
 ## 5. Avatars (optional, makes it look like the app)
 
-Without avatars, each card uses its `icon`. To show the bots' real avatars, collect each export into `avatars/<agent-id>.png`. Do it **one bot at a time**: `UpdateAvatar` with `action: "copy"` always writes the same `/workspace/profile-picture.png`, so two bots copying at once overwrite each other's pictures.
+Without exports, each bot gets a stand-in: its profile's shape and colour with eyes, or a gray blob if the profile has no shape. That's fine to send. To show the bots' real avatars, collect each export into `avatars/<agent-id>.png`. Do it **one bot at a time**: `UpdateAvatar` with `action: "copy"` always writes the same `/workspace/profile-picture.png`, so two bots copying at once overwrite each other's pictures.
 
+0. If `/workspace/profile-picture.png` already exists, it belongs to whichever bot copied last. Never save it as anyone's avatar. Note its `md5sum` first, so you can tell it apart from a fresh copy.
 1. Ask only bot N to run `UpdateAvatar` `copy`, then right away run `cp /workspace/profile-picture.png <repo>/avatars/<its agent id>.png`, and reply with the `md5sum` of both files. It must not change its avatar.
-2. Check the two hashes match and that no other file in `avatars/` has the same hash. Only then move on to bot N+1.
+2. Check that the two hashes match, that they differ from the hash you noted in step 0, and that no other file in `avatars/` has the same hash. Only then move on to bot N+1.
+
+If `UpdateAvatar` isn't available to you or to a bot, skip that bot; it keeps its stand-in. Don't use a picture you can't trace to that bot's own copy.
 
 Once they're in `avatars/`, the next render uses them. You can check them all with `.venv/bin/python avatars.py --sheet out/avatars-sheet.png`.
 
@@ -60,6 +65,8 @@ Options:
 
 - Leave out `--no-dark` to also get `out/YYYY-MM-DD-dark.png`.
 - `--public` applies the spec's `redact` map; see step 8.
+
+Each render works in its own folder (`out/<name>.work/`), so you can run more than one at once.
 
 ## 7. Look at it before sending
 
