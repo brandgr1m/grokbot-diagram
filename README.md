@@ -1,0 +1,108 @@
+# grokbot-diagram
+
+A daily picture of what your Grok Bots did: who worked on what, which bot handed work to which, and what's waiting on you. Your own bot makes it. You don't need to install anything yourself.
+
+| Default | Print theme |
+|---|---|
+| ![default theme](examples/example.png) | ![print theme](examples/example-print.png) |
+
+## Use it
+
+Send any of your Grok Bots (the Orchestrator works best) something like:
+
+> Clone https://github.com/OWNER/grokbot-diagram, read AGENTS.md, and make today's diagram for me.
+
+The bot then:
+
+1. sets up the repo (`setup.sh`)
+2. finds your bots (`discover.py`)
+3. reads their chat histories from today
+4. fills in a JSON spec
+5. renders the PNG (`make_diagram.py`)
+6. checks the PNG and sends it to you
+
+The full steps it follows are in [AGENTS.md](AGENTS.md).
+
+Some other requests that work:
+
+- "Same thing, but in the print theme."
+- "Make a public copy I can post." The bot rewords anything private first.
+- "Add our real avatars." The bot collects each one, one bot at a time.
+
+## Privacy
+
+Nothing in this repo uploads or publishes anything. Your spec, avatars and PNGs stay in `out/` and `avatars/` on your bot's computer. Both folders are git-ignored. A public copy (`--public`) replaces lines you list in the spec's `redact` map. The bot is told to check every line for health, money, addresses and other people's names before you post.
+
+## Run it yourself
+
+```bash
+bash setup.sh                                            # venv + playwright + pillow + chromium
+.venv/bin/python discover.py                             # -> out/YYYY-MM-DD.json
+.venv/bin/python make_diagram.py out/2026-03-02.json out/2026-03-02.png             # light + dark
+.venv/bin/python make_diagram.py out/2026-03-02.json out/2026-03-02-print.png --theme print
+.venv/bin/python make_diagram.py out/2026-03-02.json out/2026-03-02-public.png --theme print --public
+```
+
+Options:
+
+- `--no-dark`: light version only.
+- `--avatars DIR`: avatar folder (default `./avatars`).
+- `--keep-html`: keep the work files.
+- `GROKBOT_AGENTS_DIR`: where `discover.py` looks for bot profiles (default `/home/box/agent-data/agents`).
+
+## Spec format
+
+```jsonc
+{
+  "date_label": "Monday, Mar 2, 2026",          // shown at the top
+  "title": "What the bots did",                 // optional
+  "lede": "one short sentence",                 // optional
+  "foot": "Monday, Mar 2, 2026",                // optional
+  "user": {"name": "Me", "role": "owner"},
+  "hub":  {"name": "Orchestrator", "role": "hub", "agent": "<agent id>"},  // agent: optional, found by name
+  "icons": {"heart": "lucide/heart"},           // optional: fetch missing icons by name
+  "groups": [{"id": "life", "label": "Home & life", "palette": "warm|green|violet|blue",
+              "icon": "home", "bots": ["errands"]}],
+  "bots": [
+    {"id": "errands", "name": "Errand Agent", "role": "to-dos", "icon": "check",
+     "agent": "<agent id>",                     // optional: links the bot's avatar
+     "services": ["gmail"],                     // optional: up to ~3 logos, top-right of the card
+     "lines": ["what it did"],                  // 1-3 short lines
+     "waiting": ["what you need to do"]},       // optional
+    {"id": "phone", "name": "Phone Agent", "icon": "phone", "idle": true}  // faded "no activity"
+  ],
+  "handoffs": [
+    {"from": "hub", "to": "errands", "label": "inbox sweep"},   // Orchestrator -> bot (label <= ~14 chars)
+    {"from": "coder", "to": "artist", "label": "icon request"}  // bot -> bot
+  ],
+  "redact": {                                   // used only with --public
+    "text": {"exact line": "public wording"},
+    "services": {"errands": ["home"]},          // swap a bot's logos
+    "drop_services": false                      // true = no logos at all
+  }
+}
+```
+
+Rules:
+
+- Every bot is in exactly one group.
+- A bot is active if it has `lines` or `waiting` and isn't marked `idle`.
+- `hub` is a reserved id.
+- Groups are drawn in the order listed.
+
+Icons ship in `icons/`. To add more, run `python skill/scripts/fetch_icons.py icons name:svgl-slug "name2:lucide/icon-name"` (needs network).
+
+## How it works
+
+`make_diagram.py` lays the cards out in normal HTML flow and opens the page in headless Chromium to measure every box. It then draws right-angle arrows from those measurements. `skill/scripts/build.py` packs the fonts and icons into one self-contained HTML file, and `skill/scripts/render_png.py` takes the screenshot.
+
+`avatars.py` turns each avatar export into a mark for the diagram. It fills the silhouette with the export's own color and fills the eye holes dark. A black avatar is drawn off-white, which matches how the app shows it.
+
+Known limits:
+
+- Bot-to-bot arrows between cards that aren't next to each other use a lane on the right and have no label.
+- With many active bots, the default theme gets tall. Width is capped at 1600px.
+
+## Credits
+
+Adapted from [stack-diagram](skill/LICENSE) by caru-ini (MIT). Logos come from svgl, devicon, Lucide and official sources. The fonts (Geist, JetBrains Mono, Newsreader, IBM Plex Mono) are under the OFL; their licenses are in `skill/assets/fonts/`. This repo is MIT ([LICENSE](LICENSE)).
