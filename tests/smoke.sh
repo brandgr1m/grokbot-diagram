@@ -58,13 +58,20 @@ grep -q "Watched fares: no drop" "$OUT/disc-public.html" || fail "--public did n
 if grep -q "Lisbon" "$OUT/disc-public.html"; then fail "--public left the private wording in"; fi
 
 step "stand-ins when there are no avatar exports"
+"$VPY" - <<'EOF'
+import json, pathlib
+shapes = json.load(open("avatar_marks.json", encoding="utf-8"))["shapes"]
+missing = [s for s in shapes if not pathlib.Path(f"avatar_shapes/{s}.png").exists()]
+assert not missing, f"no app outline for shapes: {missing}"
+print("outlines for", len(shapes), "shapes")
+EOF
 "$VPY" make_diagram.py "$OUT/disc.json" "$OUT/standin.png" --no-dark --keep-html --avatars "$OUT/no-exports" | tee "$OUT/standin.log"
-n=$(grep -c "^avatar .* mark " "$OUT/standin.log" || true)
-[ "$n" -eq 7 ] || fail "expected 7 stand-in marks (6 bots + hub), got $n"
-grep -q "^avatar xgrowth .*shape=blob" "$OUT/standin.log" || fail "a bot with no avatarShape did not get the blob stand-in"
+n=$(grep -c "^avatar .* standin " "$OUT/standin.log" || true)
+[ "$n" -eq 7 ] || fail "expected 7 stand-ins built from the app's outlines (6 bots + hub), got $n"
+grep -q "^avatar xgrowth .*no avatarShape, picked" "$OUT/standin.log" || fail "a bot with no avatarShape did not get a shape picked from its id"
 grep -q "^avatar xgrowth .*picked" "$OUT/standin.log" || fail "a bot with no avatarColor did not get a colour picked from its id"
 grep -q "Nothing waiting on" "$OUT/standin.html" || fail "the empty waiting panel is not the compact one"
-grep -c "fill='#141518'" "$OUT/standin.work/icons/"av-*.svg 2>/dev/null | grep -q ":0$" && fail "a stand-in has no eyes" || true
+if ls "$OUT/standin.work/icons/"av-*.svg >/dev/null 2>&1; then fail "a stand-in fell back to a drawn SVG instead of the app's outline"; fi
 
 step "contact sheet shows stand-ins, not black tiles"
 "$VPY" - "$OUT" <<'EOF'
