@@ -54,7 +54,7 @@ Edit `out/YYYY-MM-DD.json`:
 
 You usually don't need this step. Without exports, each bot is drawn from its profile's `avatarShape` and `avatarColor` using the app's own outline for that shape (`avatar_shapes/`), which looks the same as its real avatar. A bot whose profile has no shape or colour is different: the app picks a look for it but never stores it on the box, so the diagram can only guess. `make_diagram.py` lists those bots by name and id at the end of its output. Collect real avatars for exactly those bots (and any others only if the owner asks). Put each export in `avatars/<agent-id>.png`. Do it **one bot at a time**: `UpdateAvatar` with `action: "copy"` always writes the same `/workspace/profile-picture.png`, so two bots copying at once overwrite each other's pictures.
 
-0. If `/workspace/profile-picture.png` already exists, it belongs to whichever bot copied last. Never save it as anyone's avatar. Note its `md5sum` first, so you can tell it apart from a fresh copy.
+0. Run `mkdir -p avatars` in the repo folder; it's git-ignored, so a fresh clone may not have it (`setup.sh` makes it too). If `/workspace/profile-picture.png` already exists, it belongs to whichever bot copied last. Never save it as anyone's avatar. Note its `md5sum` first, so you can tell it apart from a fresh copy.
 1. Ask only bot N to run `UpdateAvatar` `copy`, then right away run `cp /workspace/profile-picture.png <repo>/avatars/<its agent id>.png`, and reply with the `md5sum` of both files. It must not change its avatar.
 2. Check that the two hashes match, that they differ from the hash you noted in step 0, and that no other file in `avatars/` has the same hash. Only then move on to bot N+1.
 
