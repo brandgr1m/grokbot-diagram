@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Daily bot-activity diagram: JSON -> HTML -> PNG, built on the stack-diagram skill's CSS tokens,
+"""Daily bot-activity diagram: JSON -> HTML -> PNG. Forked from caru-ini/stack-diagram
+(https://github.com/caru-ini/stack-diagram, MIT): built on its CSS tokens,
 build.py (inline fonts/icons) and render_png.py (headless Chromium).
 
   .venv/bin/python make_diagram.py out/today.json out/today.png [--no-dark] [--keep-html]
@@ -154,7 +155,7 @@ def build_html(spec, icon, edges_svg="", height=None):
               '<span><span class="sw n w"></span>waiting on you</span>'
               '<span>faded = no activity</span></div>')
     foot = (f'<div class="foot"><span>{esc(spec.get("foot", spec.get("date_label", "")))}</span>'
-            '<span>avatars: Grok Bot stencil + tint · logos: svgl / devicon / Lucide / official · adapted from stack-diagram (MIT)</span></div>')
+            '<span>avatars: Grok Bot · logos: svgl / devicon / Lucide · forked from github.com/caru-ini/stack-diagram (MIT)</span></div>')
     doc = f'''<!DOCTYPE html>
 <html lang="en"{theme_attr}><head><meta charset="UTF-8"><title>{esc(title)}</title>
 <style>

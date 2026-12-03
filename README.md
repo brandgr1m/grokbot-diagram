@@ -2,6 +2,8 @@
 
 A daily picture of what your Grok Bots did: who worked on what, which bot handed work to which, and what's waiting on you. Your own bot makes it. You don't need to install anything yourself.
 
+Forked from [caru-ini/stack-diagram](https://github.com/caru-ini/stack-diagram) by caru-ini, and adapted for Grok Bots. The diagram style and rendering pipeline are theirs. See [Credits](#credits).
+
 ![Example diagram with Grok Bot avatars](examples/example-avatars.png)
 
 The example's bots and activity are made up. The avatars are real Grok Bot avatar exports, so this is how your diagram looks once your bot collects your bots' avatars.
@@ -121,4 +123,6 @@ Known limits:
 
 ## Credits
 
-Adapted from [stack-diagram](skill/LICENSE) by caru-ini (MIT). Logos come from svgl, devicon, Lucide and official sources. The fonts (Geist, JetBrains Mono) are under the OFL; their licenses are in `skill/assets/fonts/`. This repo is MIT ([LICENSE](LICENSE)).
+This project is more or less a fork of **[caru-ini/stack-diagram](https://github.com/caru-ini/stack-diagram)** by caru-ini (MIT). From it come the diagram style, the HTML build step, the Chromium PNG renderer, the icon fetcher and the bundled fonts. [skill/README.md](skill/README.md) lists which files came from it and what changed, and its license is kept in [skill/LICENSE](skill/LICENSE). Thank you, caru-ini.
+
+Logos come from svgl, devicon, Lucide and official sources. The fonts (Geist, JetBrains Mono) are under the OFL; their licenses are in `skill/assets/fonts/`. This repo is MIT ([LICENSE](LICENSE)).
