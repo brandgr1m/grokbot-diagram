@@ -6,6 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 VPY="${VPY:-.venv/bin/python}"   # override to test without the venv
 OUT=out/smoke
+export GROKBOT_AVATAR_CACHE=""   # keep test bots out of a real box's shared avatar store
 rm -rf "$OUT"; mkdir -p "$OUT"
 fail() { echo "SMOKE FAILED: $*"; exit 1; }
 step() { echo; echo "== $*"; }
@@ -95,6 +96,24 @@ assert not dark, f"black tiles on the contact sheet: {dark}"
 print("sheet ok")
 EOF
 unset GROKBOT_AGENTS_DIR
+
+step "collected avatars survive a fresh clone (shared avatar store)"
+export GROKBOT_AGENTS_DIR="$FAKE/agents" GROKBOT_AVATAR_CACHE="$OUT/cache"
+"$VPY" avatars.py --check | tee "$OUT/check-before.log"
+grep -q "f0000007-0000-4000-8000-000000000007  X Growth" "$OUT/check-before.log" || fail "avatars.py --check did not list the bot that needs collecting"
+"$VPY" make_diagram.py "$OUT/disc.json" "$OUT/cache-a.png" --no-dark --avatars "$FAKE/avatars" >"$OUT/cache-a.log" 2>&1   || { tail -3 "$OUT/cache-a.log"; fail "render that fills the avatar store failed"; }
+n=$(ls "$OUT/cache/"*.png 2>/dev/null | wc -l)
+[ "$n" -eq 7 ] || fail "expected 7 avatars saved to the shared store, got $n"
+mkdir -p "$OUT/fresh-clone-avatars"
+"$VPY" make_diagram.py "$OUT/disc.json" "$OUT/cache-b.png" --no-dark --avatars "$OUT/fresh-clone-avatars" >"$OUT/cache-b.log" 2>&1   || { tail -3 "$OUT/cache-b.log"; fail "render from the avatar store failed"; }
+"$VPY" avatars.py --check | grep -q "all avatars covered" || fail "avatars.py --check still lists bots after their avatars were collected"
+n=$(grep -c "^avatar .* stencil " "$OUT/cache-b.log" || true)
+[ "$n" -eq 7 ] || fail "a fresh clone didn't use the shared avatar store (got $n real avatars, want 7)"
+"$VPY" make_diagram.py examples/example.json "$OUT/cache-c.png" --no-dark --avatars examples/avatars >/dev/null 2>&1
+n=$(ls "$OUT/cache/"*.png 2>/dev/null | wc -l)
+[ "$n" -eq 7 ] || fail "the made-up example's avatars leaked into the shared store ($n files)"
+unset GROKBOT_AGENTS_DIR
+export GROKBOT_AVATAR_CACHE=""
 
 step "two renders at the same time don't clobber each other's avatars"
 "$VPY" make_diagram.py examples/example.json "$OUT/par-a.png" --no-dark --avatars examples/avatars >"$OUT/par-a.log" 2>&1 &
