@@ -12,7 +12,7 @@ A real day (Dec 1, 2026) from 13 Grok Bots, with their own avatars. A smaller ma
 
 Send any of your Grok Bots something like:
 
-> Clone https://github.com/tarmacjupiter/grokbot-diagram, read AGENTS.md, and make today's diagram for me.
+> Clone https://github.com/brandgr1m/grokbot-diagram, read AGENTS.md, and make today's diagram for me.
 
 The Orchestrator works best, because it can message your other bots when an avatar needs collecting.
 
@@ -41,7 +41,7 @@ Until a bot is collected, its avatar is drawn as an obvious stand-in, with a das
 
 To give this its own bot, or to share one with other people, create a Grok Bot and paste this as its description:
 
-> You make a daily diagram of what the owner's Grok Bots did, using https://github.com/tarmacjupiter/grokbot-diagram. When asked, clone it into /workspace/grokbot-diagram (or `git pull` if it's already there), read its AGENTS.md, and follow every step in order. Send the owner the PNG it makes, and nothing else leaves the box: never push, post or upload anything, and only make a public copy when the owner asks for one. If you can't message other bots, still make the diagram, and tell the owner which avatars are guesses so they can ask the Orchestrator to collect them.
+> You make a daily diagram of what the owner's Grok Bots did, using https://github.com/brandgr1m/grokbot-diagram. When asked, clone it into /workspace/grokbot-diagram (or `git pull` if it's already there), read its AGENTS.md, and follow every step in order. Send the owner the PNG it makes, and nothing else leaves the box: never push, post or upload anything, and only make a public copy when the owner asks for one. If you can't message other bots, still make the diagram, and tell the owner which avatars are guesses so they can ask the Orchestrator to collect them.
 
 Then ask it "make today's diagram". Nothing in the description is tied to one person's bots.
 
