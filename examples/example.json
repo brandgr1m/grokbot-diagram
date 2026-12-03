@@ -1,44 +1,168 @@
 {
-  "date_label": "Monday, Mar 2, 2026",
-  "title": "What the bots did",
-  "lede": "Amber = waiting on me. Faded = no activity.",
-  "foot": "Monday, Mar 2, 2026",
-  "user": {"name": "Me", "role": "owner"},
-  "hub": {"name": "Orchestrator", "role": "hub"},
-  "groups": [
-    {"id": "life", "label": "Home & life", "palette": "green", "icon": "home", "bots": ["errands", "travel", "phone"]},
-    {"id": "making", "label": "Making things", "palette": "violet", "icon": "game", "bots": ["coder", "artist"]},
-    {"id": "online", "label": "Online", "palette": "blue", "icon": "globe", "bots": ["inbox", "deals"]}
-  ],
-  "bots": [
-    {"id": "errands", "name": "Errand Agent", "role": "to-dos", "icon": "check",
-     "services": ["gmail", "sheets"],
-     "lines": ["Sorted 14 emails into a to-do sheet", "Booked a dentist reminder"],
-     "waiting": ["Approve the plumber's quote"]},
-    {"id": "travel", "name": "Travel Agent", "role": "trips", "icon": "plane",
-     "services": ["google"],
-     "lines": ["Watched fares for a spring trip: no drop yet"]},
-    {"id": "phone", "name": "Phone Agent", "role": "calls", "icon": "phone", "idle": true},
-    {"id": "coder", "name": "Coding Agent", "role": "code", "icon": "claude",
-     "services": ["claude"],
-     "lines": ["Fixed a bug in the budget script", "Asked for an icon set"]},
-    {"id": "artist", "name": "Art Agent", "role": "images", "icon": "gemini",
-     "services": ["gemini"],
-     "lines": ["Drew 6 app icons, two styles"]},
-    {"id": "inbox", "name": "Inbox Agent", "role": "email", "icon": "inbox",
-     "services": ["gmail"],
-     "lines": ["Unsubscribed from 9 newsletters"]},
-    {"id": "deals", "name": "Deal Finder", "role": "deals", "icon": "tag", "idle": true,
-     "services": ["amazon"]}
-  ],
-  "handoffs": [
-    {"from": "hub", "to": "errands", "label": "inbox sweep"},
-    {"from": "hub", "to": "travel", "label": "fare watch"},
-    {"from": "coder", "to": "artist", "label": "icon request"},
-    {"from": "artist", "to": "coder", "label": "icons"}
-  ],
-  "redact": {
-    "text": {"Approve the plumber's quote": "Approve a repair quote"},
-    "services": {}
+ "date_label": "Monday, Mar 2, 2026",
+ "title": "What the bots did",
+ "lede": "Amber = waiting on me. Faded = no activity.",
+ "foot": "Monday, Mar 2, 2026",
+ "user": {
+  "name": "Me",
+  "role": "owner"
+ },
+ "hub": {
+  "name": "Orchestrator",
+  "role": "hub",
+  "agent": "e0000001-0000-4000-8000-000000000001"
+ },
+ "groups": [
+  {
+   "id": "life",
+   "label": "Home & life",
+   "palette": "green",
+   "icon": "home",
+   "bots": [
+    "errands",
+    "travel",
+    "phone"
+   ]
+  },
+  {
+   "id": "making",
+   "label": "Making things",
+   "palette": "violet",
+   "icon": "game",
+   "bots": [
+    "coder",
+    "artist"
+   ]
+  },
+  {
+   "id": "online",
+   "label": "Online",
+   "palette": "blue",
+   "icon": "globe",
+   "bots": [
+    "inbox",
+    "deals"
+   ]
   }
+ ],
+ "bots": [
+  {
+   "id": "errands",
+   "name": "Errand Agent",
+   "role": "to-dos",
+   "icon": "check",
+   "services": [
+    "gmail",
+    "sheets"
+   ],
+   "lines": [
+    "Sorted 14 emails into a to-do sheet",
+    "Booked a dentist reminder"
+   ],
+   "waiting": [
+    "Approve the plumber's quote"
+   ],
+   "agent": "e0000002-0000-4000-8000-000000000002"
+  },
+  {
+   "id": "travel",
+   "name": "Travel Agent",
+   "role": "trips",
+   "icon": "plane",
+   "services": [
+    "google"
+   ],
+   "lines": [
+    "Watched fares for a spring trip: no drop yet"
+   ],
+   "agent": "e0000003-0000-4000-8000-000000000003"
+  },
+  {
+   "id": "phone",
+   "name": "Phone Agent",
+   "role": "calls",
+   "icon": "phone",
+   "idle": true,
+   "agent": "e0000004-0000-4000-8000-000000000004"
+  },
+  {
+   "id": "coder",
+   "name": "Coding Agent",
+   "role": "code",
+   "icon": "claude",
+   "services": [
+    "claude"
+   ],
+   "lines": [
+    "Fixed a bug in the budget script",
+    "Asked for an icon set"
+   ],
+   "agent": "e0000005-0000-4000-8000-000000000005"
+  },
+  {
+   "id": "artist",
+   "name": "Art Agent",
+   "role": "images",
+   "icon": "gemini",
+   "services": [
+    "gemini"
+   ],
+   "lines": [
+    "Drew 6 app icons, two styles"
+   ],
+   "agent": "e0000006-0000-4000-8000-000000000006"
+  },
+  {
+   "id": "inbox",
+   "name": "Inbox Agent",
+   "role": "email",
+   "icon": "inbox",
+   "services": [
+    "gmail"
+   ],
+   "lines": [
+    "Unsubscribed from 9 newsletters"
+   ],
+   "agent": "e0000007-0000-4000-8000-000000000007"
+  },
+  {
+   "id": "deals",
+   "name": "Deal Finder",
+   "role": "deals",
+   "icon": "tag",
+   "idle": true,
+   "services": [
+    "amazon"
+   ],
+   "agent": "e0000008-0000-4000-8000-000000000008"
+  }
+ ],
+ "handoffs": [
+  {
+   "from": "hub",
+   "to": "errands",
+   "label": "inbox sweep"
+  },
+  {
+   "from": "hub",
+   "to": "travel",
+   "label": "fare watch"
+  },
+  {
+   "from": "coder",
+   "to": "artist",
+   "label": "icon request"
+  },
+  {
+   "from": "artist",
+   "to": "coder",
+   "label": "icons"
+  }
+ ],
+ "redact": {
+  "text": {
+   "Approve the plumber's quote": "Approve a repair quote"
+  },
+  "services": {}
+ }
 }

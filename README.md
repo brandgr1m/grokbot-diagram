@@ -2,9 +2,9 @@
 
 A daily picture of what your Grok Bots did: who worked on what, which bot handed work to which, and what's waiting on you. Your own bot makes it. You don't need to install anything yourself.
 
-| Default | Print theme |
-|---|---|
-| ![default theme](examples/example.png) | ![print theme](examples/example-print.png) |
+![Example diagram with Grok Bot avatars](examples/example.png)
+
+The example's bots and activity are made up. The avatars are real Grok Bot avatar exports, so this is how your diagram looks once your bot collects your bots' avatars.
 
 ## Use it
 
@@ -25,7 +25,6 @@ The full steps it follows are in [AGENTS.md](AGENTS.md).
 
 Some other requests that work:
 
-- "Same thing, but in the print theme."
 - "Make a public copy I can post." The bot rewords anything private first.
 - "Add our real avatars." The bot collects each one, one bot at a time.
 
@@ -39,8 +38,10 @@ Nothing in this repo uploads or publishes anything. Your spec, avatars and PNGs 
 bash setup.sh                                            # venv + playwright + pillow + chromium
 .venv/bin/python discover.py                             # -> out/YYYY-MM-DD.json
 .venv/bin/python make_diagram.py out/2026-03-02.json out/2026-03-02.png             # light + dark
-.venv/bin/python make_diagram.py out/2026-03-02.json out/2026-03-02-print.png --theme print
-.venv/bin/python make_diagram.py out/2026-03-02.json out/2026-03-02-public.png --theme print --public
+.venv/bin/python make_diagram.py out/2026-03-02.json out/2026-03-02-public.png --public --no-dark
+
+# the example above:
+.venv/bin/python make_diagram.py examples/example.json out/example.png --avatars examples/avatars --no-dark
 ```
 
 Options:
@@ -105,4 +106,4 @@ Known limits:
 
 ## Credits
 
-Adapted from [stack-diagram](skill/LICENSE) by caru-ini (MIT). Logos come from svgl, devicon, Lucide and official sources. The fonts (Geist, JetBrains Mono, Newsreader, IBM Plex Mono) are under the OFL; their licenses are in `skill/assets/fonts/`. This repo is MIT ([LICENSE](LICENSE)).
+Adapted from [stack-diagram](skill/LICENSE) by caru-ini (MIT). Logos come from svgl, devicon, Lucide and official sources. The fonts (Geist, JetBrains Mono) are under the OFL; their licenses are in `skill/assets/fonts/`. This repo is MIT ([LICENSE](LICENSE)).

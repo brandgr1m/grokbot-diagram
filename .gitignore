@@ -4,7 +4,7 @@ __pycache__/
 *.work/
 
 # Each user's own data stays on their box
-avatars/
-out/
+/avatars/
+/out/
 icons/av-*
 .avatar-sheet-icons/
