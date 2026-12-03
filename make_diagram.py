@@ -329,12 +329,27 @@ def main():
     shutil.rmtree(wicons, ignore_errors=True)
     shutil.copytree(ICONS, wicons, ignore=shutil.ignore_patterns("av-*", "manifest.json"))
     AV.clear()
-    for b in spec["bots"]:
-        r = AVM.resolve(b.get("agent"), wicons); AV[b["id"]] = r
-        print(f'avatar {b["id"]:10s} {r["kind"]:8s} shape={r.get("shape") or "-":8s} color={r.get("color_name") or "-":8s} {r.get("color") or ""}  mask={r.get("mask") or "-"}  {r.get("note") or ""}')
-    AV["hub"] = AVM.resolve(spec.get("hub", {}).get("agent") or AVM.find_hub(), wicons)
-    r = AV["hub"]
-    print(f'avatar hub        {r["kind"]:8s} shape={r.get("shape") or "-":8s} color={r.get("color_name") or "-":8s} {r.get("color") or ""}  mask={r.get("mask") or "-"}  {r.get("note") or ""}')
+    hub_agent = spec.get("hub", {}).get("agent") or AVM.find_hub()
+    who = [("hub", hub_agent, spec.get("hub", {}).get("name", "Orchestrator"))] + \
+          [(b["id"], b.get("agent"), b["name"]) for b in spec["bots"]]
+    # Looks set in profiles first, so a guessed look never copies a real one; then each guess
+    # is added as it's made, so two guessed bots don't match each other either.
+    taken = {AVM.profile_look(a) for _, a, _ in who if a}
+    taken = {t for t in taken if all(t)}
+    guessed = []
+    for bid, agent, name in who:
+        r = AVM.resolve(agent, wicons, avoid=taken); AV[bid] = r
+        if r.get("guessed"):
+            taken.add((r["shape"], r["color_name"]))
+            if r["kind"] in ("standin", "mark"):
+                guessed.append((name, agent))
+        print(f'avatar {bid:10s} {r["kind"]:8s} shape={r.get("shape") or "-":8s} color={r.get("color_name") or "-":8s} {r.get("color") or ""}  mask={r.get("mask") or "-"}  {r.get("note") or ""}')
+    if guessed:
+        print(f"\nnote: {len(guessed)} bot(s) have no avatar shape or colour in their profile, so their avatar is a guess.\n"
+              "  The app picks a look for them but doesn't store it on the box. To show their real avatar,\n"
+              "  collect it with UpdateAvatar copy into avatars/<agent-id>.png (AGENTS.md step 5):", file=sys.stderr)
+        for name, agent in guessed:
+            print(f"    {name}  {agent}", file=sys.stderr)
     py = sys.executable
     def build(doc, name):
         draft = tmp / f"{name}.draft.html"; draft.write_text(doc, encoding="utf-8")

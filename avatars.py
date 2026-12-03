@@ -291,22 +291,46 @@ def svgs_to_png(pairs, size=TILE_SIZE):
         b.close()
 
 
-def resolve(agent_id, icons_dir, framed=False):
-    """-> dict(kind, icon, color, color_name, shape, mask, note)."""
+def profile_look(agent_id):
+    """(shape, colour) from the bot's profile; either is "" when the profile doesn't set it."""
+    prof = load_profile(agent_id) or {}
+    shape, color = prof.get("shape") or "", prof.get("color") or ""
+    return (shape if shape in MARKS["shapes"] else "", color if color in MARKS["colors"] else "")
+
+
+def guess_look(agent_id, shape="", color="", avoid=()):
+    """Fill in a missing shape and/or colour. The app picks a default look for a bot whose
+    profile sets neither, but never stores it on the box, so we can't know it: the guess is
+    stable per agent id and skips any (shape, colour) already in `avoid`."""
+    shapes = [shape] if shape else (sorted(p.stem for p in SHAPES_DIR.glob("*.png")) or [DEFAULT_SHAPE])
+    colors = [color] if color else [c for c in MARKS["colors"] if c not in ("black", "gray")]
+    combos = [(s, c) for s in shapes for c in colors]
+    start = int(hashlib.md5(agent_id.encode()).hexdigest(), 16) % len(combos)
+    for i in range(len(combos)):
+        s, c = combos[(start + i) % len(combos)]
+        if (s, c) not in avoid:
+            return s, c
+    return combos[start]
+
+
+def resolve(agent_id, icons_dir, framed=False, avoid=()):
+    """-> dict(kind, icon, color, color_name, shape, mask, note, guessed).
+
+    `avoid`: (shape, colour) pairs already used by other bots, so a guessed look
+    doesn't duplicate one."""
     if not agent_id:
         return {"kind": "none", "icon": None, "color": None}
     icons_dir = pathlib.Path(icons_dir)
     key = agent_id[:8]
     prof = load_profile(agent_id) or {"name": "", "shape": "", "color": ""}
-    tint, cname = color_hex(prof.get("color") or "")
+    pshape, pcolor = profile_look(agent_id)
+    guessed = not (pshape and pcolor)
+    shape, cname = guess_look(agent_id, pshape, pcolor, avoid) if guessed else (pshape, pcolor)
+    tint = MARKS["colors"][cname]
     note = ""
-    if not (prof.get("color") or ""):
-        # No colour set: pick one from the palette by agent id, so bots without a colour
-        # don't all look alike. Same bot -> same colour every day.
-        pool = [c for c in MARKS["colors"] if c not in ("black", "gray")]   # real app colours only
-        cname = pool[int(hashlib.md5(agent_id.encode()).hexdigest(), 16) % len(pool)]
-        tint = MARKS["colors"][cname]
-        note = f"no avatarColor in profile; picked {cname} from the agent id"
+    if guessed:
+        missing = " and ".join(n for n, v in (("avatarShape", pshape), ("avatarColor", pcolor)) if not v)
+        note = f"no {missing} in profile, picked {shape} {cname} from the agent id"
 
     src = None
     for ext in ("png", "webp", "svg"):
@@ -361,15 +385,7 @@ def resolve(agent_id, icons_dir, framed=False):
         }
 
     # No export: a stand-in from the profile's shape and colour. With the app's own outline for
-    # that shape (avatar_shapes/<shape>.png) it looks exactly like the export would; a profile
-    # with no shape gets one picked from the agent id.
-    shape = prof.get("shape") or ""
-    if shape not in MARKS["shapes"]:
-        have = sorted(p.stem for p in SHAPES_DIR.glob("*.png")) or [DEFAULT_SHAPE]
-        picked = have[int(hashlib.md5((agent_id + ":shape").encode()).hexdigest(), 16) % len(have)]
-        note = (note + "; " if note else "") + (f"no avatarShape, picked {picked} from the agent id" if not shape
-                                                 else f"unknown avatarShape '{shape}', used {picked}")
-        shape = picked
+    # that shape (avatar_shapes/<shape>.png) it looks exactly like the export would.
     outline = SHAPES_DIR / f"{shape}.png"
     if outline.exists():
         info = render_avatar(outline, tint, icons_dir / f"av-{key}.png", force_kind="stencil", framed=framed)
@@ -381,6 +397,7 @@ def resolve(agent_id, icons_dir, framed=False):
             "color_name": cname,
             "shape": shape,
             "mask": info.get("mask"),
+            "guessed": guessed,
             "note": (note + "; " if note else "") + "stand-in from the app's outline (no export)",
         }
     (icons_dir / f"av-{key}.svg").write_text(mark_svg(shape, tint), encoding="utf-8")
@@ -391,6 +408,7 @@ def resolve(agent_id, icons_dir, framed=False):
         "accent": accent_hex(tint),
         "color_name": cname,
         "shape": shape,
+        "guessed": guessed,
         "note": (note + "; " if note else "") + "stand-in SVG (no PNG export)",
     }
 
