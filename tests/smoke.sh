@@ -62,6 +62,8 @@ step "stand-ins when there are no avatar exports"
 n=$(grep -c "^avatar .* mark " "$OUT/standin.log" || true)
 [ "$n" -eq 7 ] || fail "expected 7 stand-in marks (6 bots + hub), got $n"
 grep -q "^avatar xgrowth .*shape=blob" "$OUT/standin.log" || fail "a bot with no avatarShape did not get the blob stand-in"
+grep -q "^avatar xgrowth .*picked" "$OUT/standin.log" || fail "a bot with no avatarColor did not get a colour picked from its id"
+grep -q "Nothing waiting on" "$OUT/standin.html" || fail "the empty waiting panel is not the compact one"
 grep -c "fill='#141518'" "$OUT/standin.work/icons/"av-*.svg 2>/dev/null | grep -q ":0$" && fail "a stand-in has no eyes" || true
 
 step "contact sheet shows stand-ins, not black tiles"
