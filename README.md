@@ -2,7 +2,7 @@
 
 A daily picture of what your Grok Bots did: who worked on what, which bot handed work to which, and what's waiting on you. Your own bot makes it. You don't need to install anything yourself.
 
-![Example diagram with Grok Bot avatars](examples/example.png)
+![Example diagram with Grok Bot avatars](examples/example-avatars.png)
 
 The example's bots and activity are made up. The avatars are real Grok Bot avatar exports, so this is how your diagram looks once your bot collects your bots' avatars.
 
