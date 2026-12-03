@@ -27,6 +27,42 @@ AGENTS_DIR = pathlib.Path(os.environ.get("GROKBOT_AGENTS_DIR", "/home/box/agent-
 AVATARS_DIR = ROOT / "avatars"
 SHAPES_DIR = ROOT / "avatar_shapes"   # the app's outline for each avatarShape, for stand-ins
 MARKS = json.loads((ROOT / "avatar_marks.json").read_text(encoding="utf-8"))
+
+
+def _avatar_cache():
+    """Per-box store of collected avatars, shared by every bot and every clone on the box, so
+    an avatar collected once survives a fresh clone. On by default only on a Grok Bot box
+    (where /workspace exists); set GROKBOT_AVATAR_CACHE to choose a folder, or to "" for none."""
+    env = os.environ.get("GROKBOT_AVATAR_CACHE")
+    if env is not None:
+        return pathlib.Path(env) if env else None
+    return pathlib.Path("/workspace/.grokbot-diagram/avatars") if pathlib.Path("/workspace").is_dir() else None
+
+
+AVATAR_CACHE = _avatar_cache()
+
+
+def sync_avatar_cache():
+    """Copy every collected export in AVATARS_DIR (<agent-id>.png) into the box cache.
+    Returns how many were copied; never fails the render if the cache isn't writable."""
+    if not AVATAR_CACHE or not AVATARS_DIR.is_dir():
+        return 0
+    if (ROOT / "examples") in AVATARS_DIR.resolve().parents or AVATARS_DIR.resolve() == (ROOT / "examples"):
+        return 0          # the made-up example's avatars aren't anyone's bots
+    import re, shutil
+    n = 0
+    try:
+        AVATAR_CACHE.mkdir(parents=True, exist_ok=True)
+        for f in AVATARS_DIR.glob("*.png"):
+            if not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", f.stem):
+                continue
+            dest = AVATAR_CACHE / f.name
+            if not dest.exists() or dest.read_bytes() != f.read_bytes():
+                shutil.copy2(f, dest)
+                n += 1
+    except OSError:
+        pass
+    return n
 TILE_RGB = (18, 19, 22)          # near-black tile, used only on the contact sheet
 EYE_RGB = (20, 21, 24)           # #141518, eye cutouts on the diagram (no tile behind)
 TILE_SIZE = 512
@@ -37,8 +73,13 @@ SAT_THRESHOLD = 18               # mean (max-min) channel; below this is monochr
 
 def load_profile(agent_id):
     p = AGENTS_DIR / agent_id / "profile.json"
+    d = None
     if p.exists():
-        d = json.loads(p.read_text(encoding="utf-8"))
+        try:
+            d = _read_profile(p)
+        except (ValueError, OSError):
+            d = None
+    if d is not None:
         return {
             "name": d.get("name", ""),
             "shape": d.get("avatarShape", "") or "",
@@ -50,17 +91,42 @@ def load_profile(agent_id):
     return None
 
 
+PROBLEMS = []   # (agent_id, reason) for bots whose profile couldn't be read; filled by list_agents()
+
+
+def _read_profile(p):
+    """profile.json as a dict. Retries once: the app rewrites these files, and a read can
+    land mid-write."""
+    import time
+    for attempt in (1, 2):
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except (ValueError, OSError):
+            if attempt == 2:
+                raise
+            time.sleep(0.3)
+
+
 def list_agents():
-    """[(agent_id, name)] for every bot on this box, else from the profiles.json snapshot."""
+    """[(agent_id, name)] for every bot on this box, else from the profiles.json snapshot.
+    A bot folder whose profile can't be read is still listed (named by its id) and noted in
+    PROBLEMS, so it shows up instead of silently disappearing."""
     out = []
+    PROBLEMS.clear()
     if AGENTS_DIR.is_dir():
         for d in sorted(AGENTS_DIR.iterdir()):
+            if not d.is_dir():
+                continue
             p = d / "profile.json"
-            if p.exists():
-                try:
-                    out.append((d.name, json.loads(p.read_text(encoding="utf-8")).get("name", "") or d.name))
-                except (ValueError, OSError):
-                    pass
+            if not p.exists():
+                PROBLEMS.append((d.name, "no profile.json"))
+                out.append((d.name, d.name[:8]))
+                continue
+            try:
+                out.append((d.name, _read_profile(p).get("name", "") or d.name[:8]))
+            except (ValueError, OSError) as e:
+                PROBLEMS.append((d.name, f"profile.json unreadable: {type(e).__name__}: {e}"))
+                out.append((d.name, d.name[:8]))
     if not out:
         snap = AVATARS_DIR / "profiles.json"
         if snap.exists():
@@ -333,10 +399,13 @@ def resolve(agent_id, icons_dir, framed=False, avoid=()):
         note = f"no {missing} in profile, picked {shape} {cname} from the agent id"
 
     src = None
-    for ext in ("png", "webp", "svg"):
-        f = AVATARS_DIR / f"{agent_id}.{ext}"
-        if f.exists():
-            src = f
+    for folder in [AVATARS_DIR] + ([AVATAR_CACHE] if AVATAR_CACHE else []):   # this clone first, then the box cache
+        for ext in ("png", "webp", "svg"):
+            f = folder / f"{agent_id}.{ext}"
+            if f.exists():
+                src = f
+                break
+        if src:
             break
 
     if src and src.suffix.lower() in {".png", ".webp"}:
@@ -501,13 +570,39 @@ def contact_sheet(dest, names=None):
     return rendered
 
 
+def has_export(agent_id):
+    """Is a collected avatar on hand for this bot (this clone's avatars/ or the box store)?"""
+    folders = [AVATARS_DIR] + ([AVATAR_CACHE] if AVATAR_CACHE else [])
+    return any((f / f"{agent_id}.{ext}").exists() for f in folders for ext in ("png", "webp", "svg"))
+
+
+def needs_collecting():
+    """[(agent_id, name)] of bots whose avatar the diagram would have to guess: no shape or
+    colour in their profile, and no avatar collected on this box yet."""
+    return [(aid, name) for aid, name in list_agents()
+            if not all(profile_look(aid)) and not has_export(aid)]
+
+
 if __name__ == "__main__":
     import argparse
 
+    for stream in (sys.stdout, sys.stderr):   # non-UTF-8 consoles (Windows) choke on arrows
+        stream.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
     ap.add_argument("--sheet", help="write a contact sheet PNG of every bot's avatar")
+    ap.add_argument("--check", action="store_true",
+                    help="list the bots whose avatar would be guessed, so you can collect them (AGENTS.md step 5)")
     a = ap.parse_args()
-    if a.sheet:
+    if a.check:
+        todo = needs_collecting()
+        if not todo:
+            print("all avatars covered: every bot has a profile shape and colour, or a collected avatar")
+        else:
+            print(f"{len(todo)} bot(s) need their avatar collected (AGENTS.md step 5); save each as avatars/<agent-id>.png:")
+            for aid, name in todo:
+                print(f"  {aid}  {name}")
+        print(f"(shared avatar store: {AVATAR_CACHE or 'off'})")
+    elif a.sheet:
         contact_sheet(a.sheet)
     else:
         ap.print_help()

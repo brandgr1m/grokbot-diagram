@@ -328,6 +328,9 @@ def main():
     wicons = tmp / "icons"
     shutil.rmtree(wicons, ignore_errors=True)
     shutil.copytree(ICONS, wicons, ignore=shutil.ignore_patterns("av-*", "manifest.json"))
+    saved = AVM.sync_avatar_cache()
+    if saved:
+        print(f"saved {saved} collected avatar(s) to {AVM.AVATAR_CACHE} for later renders on this box", file=sys.stderr)
     AV.clear()
     hub_agent = spec.get("hub", {}).get("agent") or AVM.find_hub()
     who = [("hub", hub_agent, spec.get("hub", {}).get("name", "Orchestrator"))] + \

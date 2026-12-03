@@ -58,9 +58,17 @@ def main():
         sys.exit(f"no bots found: {AVM.AGENTS_DIR} has no <agent-id>/profile.json files.\n"
                  "Set GROKBOT_AGENTS_DIR to the folder that holds them, or write the spec by hand "
                  "from examples/example.json.")
+    def report_problems():
+        if AVM.PROBLEMS:
+            print(f"\nwarning: {len(AVM.PROBLEMS)} bot folder(s) had a problem; they're listed by id, so fill in their names:",
+                  file=sys.stderr)
+            for aid, why in AVM.PROBLEMS:
+                print(f"    {aid}  {why}", file=sys.stderr)
     if a.list:
         for aid, name in agents:
             print(f"{aid}  {name}")
+        print(f"({len(agents)} bots in {AVM.AGENTS_DIR})", file=sys.stderr)
+        report_problems()
         return
 
     day = datetime.date.fromisoformat(a.date) if a.date else datetime.date.today()
@@ -95,6 +103,7 @@ def main():
     print(f"wrote {out}: hub {'found' if hub_id else 'NOT found (no bot named Orchestrator)'}, {len(bots)} bots")
     for b in bots:
         print(f"  {b['id']:16s} {b['name']}  [{b['icon']}]")
+    report_problems()
 
 
 if __name__ == "__main__":
