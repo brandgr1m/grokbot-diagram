@@ -51,6 +51,21 @@ Options:
 - `--keep-html`: keep the work files.
 - `GROKBOT_AGENTS_DIR`: where `discover.py` looks for bot profiles (default `/home/box/agent-data/agents`).
 
+## Tests
+
+```bash
+bash setup.sh && bash tests/smoke.sh     # ends with SMOKE OK
+```
+
+The smoke test checks four things:
+
+- the example renders with all 8 avatars
+- `discover.py` finds the bots and the hub on a fake box
+- `--public` swaps in the redact wording
+- a broken spec is rejected
+
+GitHub Actions runs it on every push, on a fresh Ubuntu machine. Each run's renders can be downloaded as the `renders` artifact.
+
 ## Spec format
 
 ```jsonc

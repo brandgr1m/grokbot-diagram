@@ -1,0 +1,33 @@
+name: test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: setup.sh (fresh box)
+        run: |
+          bash setup.sh | tee setup.log
+          tail -1 setup.log | grep -q "SETUP OK"
+      - name: smoke test
+        run: bash tests/smoke.sh
+      - name: upload renders
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: renders
+          path: |
+            out/smoke/*.png
+            out/setup-check.png
+            out/*.log
+            out/smoke/*.log
+          if-no-files-found: ignore
