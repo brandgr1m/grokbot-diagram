@@ -1,6 +1,6 @@
 # grokbot-diagram
 
-A daily picture of what your Grok Bots did: who worked on what, which bot handed work to which, and what's waiting on you. Your own bot makes it. You don't need to install anything yourself.
+A daily picture of what your Grok Bots did: who worked on what, which bot handed work to which, and what's waiting on you. Your own bot installs and runs it. Send it the one line under [Use it](#use-it) and it follows [AGENTS.md](AGENTS.md). If you'd rather run the commands yourself, see [Run it yourself](#run-it-yourself).
 
 Forked from [caru-ini/stack-diagram](https://github.com/caru-ini/stack-diagram) by caru-ini, and adapted for Grok Bots. The diagram style and rendering pipeline are theirs. See [Credits](#credits).
 
@@ -29,6 +29,8 @@ Some other requests that work:
 
 - "Make a public copy I can post." The bot rewords anything private first.
 - "Add our real avatars." The bot collects each one, one bot at a time.
+
+**Blobs instead of avatars?** That's expected, not a failed install. Until a bot's real avatar is collected into `avatars/`, it's drawn as a stand-in: its profile's shape and colour, with eyes. A bot with no shape set is a blob in a colour picked from its id. Ask your bot to "add our real avatars" to replace them.
 
 ## Privacy
 
@@ -115,6 +117,8 @@ Rules:
 Icons ship in `icons/`. To add more, run `python skill/scripts/fetch_icons.py icons name:svgl-slug "name2:lucide/icon-name"` (needs network).
 
 ## How it works
+
+The repo is not an installable skill, and there's no `SKILL.md`. The `skill/` folder only holds the renderer pieces that came from stack-diagram, which kept them in a skill folder; [skill/README.md](skill/README.md) lists them. A bot uses this repo by reading [AGENTS.md](AGENTS.md).
 
 `make_diagram.py` lays the cards out in normal HTML flow and opens the page in headless Chromium to measure every box. It then draws right-angle arrows from those measurements. `skill/scripts/build.py` packs the fonts and icons into one self-contained HTML file, and `skill/scripts/render_png.py` takes the screenshot.
 

@@ -23,7 +23,7 @@ echo "== installing chromium"
 
 echo "== test render (examples/example.json)"
 mkdir -p out
-if "$VPY" make_diagram.py examples/example.json out/setup-check.png --no-dark >out/setup-check.log 2>&1; then
+if "$VPY" make_diagram.py examples/example.json out/setup-check.png --no-dark --avatars examples/avatars >out/setup-check.log 2>&1; then
   echo "SETUP OK: rendered out/setup-check.png"
 else
   tail -20 out/setup-check.log
