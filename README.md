@@ -30,7 +30,7 @@ Some other requests that work:
 - "Make a public copy I can post." The bot rewords anything private first.
 - "Add our real avatars." The bot collects each one, one bot at a time.
 
-**Avatars come out right without collecting them.** Each bot is drawn from its profile's avatar shape and colour, using the app's own outline for each shape (`avatar_shapes/`). For any bot with a shape and colour set, that's identical to its real avatar. A bot whose profile has no shape or colour gets a guess picked from its id. Ask your bot to "add our real avatars" to get those exactly right.
+**Avatars come out right without collecting them.** Each bot is drawn from its profile's avatar shape and colour, using the app's own outline for each shape (`avatar_shapes/`). For any bot with a shape and colour set, that's identical to its real avatar. A bot whose profile has no shape or colour is the exception: the app picks its look without storing it anywhere the bot can read, so the diagram guesses (and the renderer names those bots). Ask your bot to "add our real avatars" to get those exactly right.
 
 ## Privacy
 

@@ -65,10 +65,11 @@ missing = [s for s in shapes if not pathlib.Path(f"avatar_shapes/{s}.png").exist
 assert not missing, f"no app outline for shapes: {missing}"
 print("outlines for", len(shapes), "shapes")
 EOF
-"$VPY" make_diagram.py "$OUT/disc.json" "$OUT/standin.png" --no-dark --keep-html --avatars "$OUT/no-exports" | tee "$OUT/standin.log"
+"$VPY" make_diagram.py "$OUT/disc.json" "$OUT/standin.png" --no-dark --keep-html --avatars "$OUT/no-exports" 2>&1 | tee "$OUT/standin.log"
 n=$(grep -c "^avatar .* standin " "$OUT/standin.log" || true)
 [ "$n" -eq 7 ] || fail "expected 7 stand-ins built from the app's outlines (6 bots + hub), got $n"
-grep -q "^avatar xgrowth .*no avatarShape, picked" "$OUT/standin.log" || fail "a bot with no avatarShape did not get a shape picked from its id"
+grep -q "^avatar xgrowth .*no avatarShape and avatarColor in profile, picked" "$OUT/standin.log" || fail "a bot with no avatarShape did not get a look picked from its id"
+grep -q "^    X Growth  f0000007" "$OUT/standin.log" || fail "the renderer did not list the bot whose avatar is a guess"
 grep -q "^avatar xgrowth .*picked" "$OUT/standin.log" || fail "a bot with no avatarColor did not get a colour picked from its id"
 grep -q "Nothing waiting on" "$OUT/standin.html" || fail "the empty waiting panel is not the compact one"
 if ls "$OUT/standin.work/icons/"av-*.svg >/dev/null 2>&1; then fail "a stand-in fell back to a drawn SVG instead of the app's outline"; fi
