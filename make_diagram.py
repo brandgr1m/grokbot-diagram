@@ -288,22 +288,31 @@ def main():
             if e != "hub" and e not in ids: sys.exit(f"handoff references unknown bot '{e}'")
     missing = ids - set(placed)
     if missing: sys.exit(f"bots not in any group: {sorted(missing)}")
+    if not any(is_active(b) for b in spec["bots"]):
+        print("warning: every bot is idle, so the diagram will only show 'no activity' chips.\n"
+              "  A spec straight from discover.py is a starting point: fill in each bot's lines,\n"
+              "  waiting items, groups and handoffs first (AGENTS.md steps 3-4).", file=sys.stderr)
     icon = ensure_icons(spec)
-    for old in ICONS.glob("av-*"): old.unlink()
-    AV.clear()
-    for b in spec["bots"]:
-        r = AVM.resolve(b.get("agent"), ICONS); AV[b["id"]] = r
-        print(f'avatar {b["id"]:10s} {r["kind"]:8s} shape={r.get("shape") or "-":8s} color={r.get("color_name") or "-":8s} {r.get("color") or ""}  mask={r.get("mask") or "-"}  {r.get("note") or ""}')
-    AV["hub"] = AVM.resolve(spec.get("hub", {}).get("agent") or AVM.find_hub(), ICONS)
-    r = AV["hub"]
-    print(f'avatar hub        {r["kind"]:8s} shape={r.get("shape") or "-":8s} color={r.get("color_name") or "-":8s} {r.get("color") or ""}  mask={r.get("mask") or "-"}  {r.get("note") or ""}')
     out = pathlib.Path(a.out).resolve(); out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".work"); tmp.mkdir(exist_ok=True)
+    # Each render gets its own icon folder, so avatars written for one render
+    # can't be deleted by another render running at the same time.
+    import shutil
+    wicons = tmp / "icons"
+    shutil.rmtree(wicons, ignore_errors=True)
+    shutil.copytree(ICONS, wicons, ignore=shutil.ignore_patterns("av-*", "manifest.json"))
+    AV.clear()
+    for b in spec["bots"]:
+        r = AVM.resolve(b.get("agent"), wicons); AV[b["id"]] = r
+        print(f'avatar {b["id"]:10s} {r["kind"]:8s} shape={r.get("shape") or "-":8s} color={r.get("color_name") or "-":8s} {r.get("color") or ""}  mask={r.get("mask") or "-"}  {r.get("note") or ""}')
+    AV["hub"] = AVM.resolve(spec.get("hub", {}).get("agent") or AVM.find_hub(), wicons)
+    r = AV["hub"]
+    print(f'avatar hub        {r["kind"]:8s} shape={r.get("shape") or "-":8s} color={r.get("color_name") or "-":8s} {r.get("color") or ""}  mask={r.get("mask") or "-"}  {r.get("note") or ""}')
     py = sys.executable
     def build(doc, name):
         draft = tmp / f"{name}.draft.html"; draft.write_text(doc, encoding="utf-8")
         fin = tmp / f"{name}.html"
-        subprocess.run([py, str(SKILL / "scripts/build.py"), str(draft), str(ICONS), str(fin), "--fonts", str(SKILL / "assets/fonts")], check=True)
+        subprocess.run([py, str(SKILL / "scripts/build.py"), str(draft), str(wicons), str(fin), "--fonts", str(SKILL / "assets/fonts")], check=True)
         return fin
     # pass 1: measure
     first = build(build_html(spec, icon), "measure")
