@@ -1,0 +1,423 @@
+"""Resolve a Grok Bot agent id -> rendered avatar for the diagram.
+
+Exports in avatars/<agent-id>.png are treated as stencils when they are a
+single-hue silhouette with a transparent background and transparent cutouts
+(the eyes). They are composited onto a near-black rounded tile, filled with
+the export's BAKED colour (the dominant opaque RGB), not a profile colour-name
+map. A pure-black stencil is a special case: the app shows it as off-white
+with dark eye cutouts, so we invert it to #F3F0E8.
+
+A true full-color export (multiple hues in the opaque pixels) is composited
+onto the same dark tile with its pixels unchanged.
+
+If no PNG exists, we fall back to the stand-in SVGs in avatar_marks.json, then
+to the spec's Lucide icon.
+
+Profile data comes from $GROKBOT_AGENTS_DIR/<id>/profile.json (default
+/home/box/agent-data/agents, where a Grok Bot box keeps them), else the
+snapshot avatars/profiles.json. Exports live in AVATARS_DIR (default ./avatars).
+"""
+from __future__ import annotations
+
+import hashlib, json, os, pathlib, sys
+from collections import Counter
+
+ROOT = pathlib.Path(__file__).resolve().parent
+AGENTS_DIR = pathlib.Path(os.environ.get("GROKBOT_AGENTS_DIR", "/home/box/agent-data/agents"))
+AVATARS_DIR = ROOT / "avatars"
+MARKS = json.loads((ROOT / "avatar_marks.json").read_text(encoding="utf-8"))
+TILE_RGB = (18, 19, 22)          # near-black tile, used only on the contact sheet
+EYE_RGB = (20, 21, 24)           # #141518, eye cutouts on the diagram (no tile behind)
+TILE_SIZE = 512
+TILE_RADIUS = int(TILE_SIZE * 0.22)
+DEFAULT_COLOR = "#D2D4D8"        # used when avatarColor is empty
+SAT_THRESHOLD = 18               # mean (max-min) channel; below this is monochrome
+
+
+def load_profile(agent_id):
+    p = AGENTS_DIR / agent_id / "profile.json"
+    if p.exists():
+        d = json.loads(p.read_text(encoding="utf-8"))
+        return {
+            "name": d.get("name", ""),
+            "shape": d.get("avatarShape", "") or "",
+            "color": d.get("avatarColor", "") or "",
+        }
+    snap = AVATARS_DIR / "profiles.json"
+    if snap.exists():
+        return json.loads(snap.read_text(encoding="utf-8")).get(agent_id)
+    return None
+
+
+def list_agents():
+    """[(agent_id, name)] for every bot on this box, else from the profiles.json snapshot."""
+    out = []
+    if AGENTS_DIR.is_dir():
+        for d in sorted(AGENTS_DIR.iterdir()):
+            p = d / "profile.json"
+            if p.exists():
+                try:
+                    out.append((d.name, json.loads(p.read_text(encoding="utf-8")).get("name", "") or d.name))
+                except (ValueError, OSError):
+                    pass
+    if not out:
+        snap = AVATARS_DIR / "profiles.json"
+        if snap.exists():
+            out = [(k, v.get("name", k)) for k, v in json.loads(snap.read_text(encoding="utf-8")).items()]
+    return out
+
+
+def find_hub():
+    """Agent id of the Orchestrator (the hub), found by name; None if there isn't one."""
+    for aid, name in list_agents():
+        if "orchestrator" in (name or "").lower():
+            return aid
+    return None
+
+
+def color_hex(color_name):
+    if color_name and color_name in MARKS["colors"]:
+        return MARKS["colors"][color_name], color_name
+    return DEFAULT_COLOR, (color_name or "") or "(none)"
+
+
+BLACK_FILL = "#F3F0E8"  # app renders a black stencil as a light mark with dark eyes
+BLACK_LUMA = 24         # mean luma at or below this is treated as a black stencil
+
+
+def accent_hex(tint):
+    """Card border/bullets: light fills (off-white, gray) need a darker ink on a white card."""
+    r, g, b = _hex_to_rgb(tint)
+    luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    return "#3A3C42" if luma > 175 else tint
+
+
+def baked_fill(info):
+    """Display fill from a stencil export: baked RGB, or off-white if the export is black."""
+    rgb = info.get("baked_rgb") or info.get("mean") or (0, 0, 0)
+    luma = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+    sat = info.get("sat") or 0
+    if luma <= BLACK_LUMA and sat < SAT_THRESHOLD:
+        return BLACK_FILL, info.get("baked") or "#000000", True
+    baked = info.get("baked") or "#{:02X}{:02X}{:02X}".format(*tuple(int(x) for x in rgb))
+    return baked, baked, False
+
+
+def _hex_to_rgb(h):
+    h = h.lstrip("#")
+    return tuple(int(h[i : i + 2], 16) for i in (0, 2, 4))
+
+
+def inspect_png(path):
+    """Return stencil vs color, mean RGB, saturation, alpha-mask hash."""
+    from PIL import Image
+
+    im = Image.open(path).convert("RGBA")
+    raw = im.tobytes(); px = [tuple(raw[i:i+4]) for i in range(0, len(raw), 4)]
+    opaque = [(r, g, b) for r, g, b, a in px if a >= 240]
+    if not opaque:
+        return {"kind": "empty", "mean": (0, 0, 0), "sat": 0, "mask": "0", "size": im.size, "mode": "RGBA"}
+    n = len(opaque)
+    sat = sum(max(r, g, b) - min(r, g, b) for r, g, b in opaque) / n
+    mean = tuple(int(round(sum(c[i] for c in opaque) / n)) for i in range(3))
+    mask_bits = bytes(1 if a >= 128 else 0 for *_, a in px)
+    mask = hashlib.md5(mask_bits).hexdigest()[:12]
+    kind = "stencil" if sat < SAT_THRESHOLD else "color"
+    # A single saturated hue with no second color is still a stencil (pre-tinted export).
+    if kind == "color":
+        q = [((r // 16) * 16, (g // 16) * 16, (b // 16) * 16) for r, g, b in opaque[::8]]
+        top = Counter(q).most_common(3)
+        if top and top[0][1] / max(len(q), 1) > 0.95:
+            kind = "stencil"
+    top_rgb, _ = Counter(opaque).most_common(1)[0]
+    baked = "#{:02X}{:02X}{:02X}".format(*top_rgb)
+    return {
+        "kind": kind,
+        "mean": mean,
+        "sat": sat,
+        "mask": mask,
+        "baked": baked,
+        "baked_rgb": top_rgb,
+        "size": im.size,
+        "mode": "RGBA",
+        "opaque": n,
+        "transparent": sum(1 for *_, a in px if a == 0),
+    }
+
+
+def _rounded_mask(size, radius):
+    from PIL import Image, ImageDraw
+
+    m = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(m).rounded_rectangle((0, 0, size - 1, size - 1), radius=radius, fill=255)
+    return m
+
+
+def _holes_and_outside(alpha, empty_t=16, dilate=7):
+    """Return (dilated_hole_mask, raw_hole_mask, outside_mask) as L images."""
+    from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+    w, h = alpha.size
+    empty = alpha.point(lambda a: 255 if a < empty_t else 0)
+    rgb = Image.new("RGB", (w, h), (0, 0, 0))
+    rgb.paste((255, 255, 255), mask=empty)
+    ImageDraw.floodfill(rgb, (0, 0), (0, 0, 255))
+    r, g, b = rgb.split()
+    # after floodfill: outside=(0,0,255), holes=(255,255,255), solid=(0,0,0)
+    holes = r.point(lambda v: 255 if v == 255 else 0)
+    outside = ImageChops.multiply(
+        r.point(lambda v: 255 if v == 0 else 0),
+        b.point(lambda v: 255 if v == 255 else 0),
+    )
+    odd = dilate if dilate % 2 else dilate + 1
+    dilated = holes.filter(ImageFilter.MaxFilter(odd)) if dilate else holes
+    return dilated, holes, outside
+
+
+def _is_light_fill(tint_hex):
+    r, g, b = _hex_to_rgb(tint_hex)
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) > 175
+
+
+def render_avatar(src_path, tint_hex, dest_path, force_kind=None, framed=False):
+    """Write a TILE_SIZE PNG of the bot mark.
+
+    framed=False (diagram): transparent background, no rounded tile. Eye cutouts
+    are filled with EYE_RGB, clipped to the silhouette. Light fills get a
+    subtle soft shadow + thin outline so they read on a white card.
+
+    framed=True (contact sheet): the older dark rounded tile, with eyes
+    showing the tile through the cutouts.
+    """
+    from PIL import Image, ImageChops, ImageFilter
+
+    src = Image.open(src_path).convert("RGBA")
+    if src.size != (TILE_SIZE, TILE_SIZE):
+        src = src.resize((TILE_SIZE, TILE_SIZE), Image.Resampling.LANCZOS)
+    info = inspect_png(src_path)
+    kind = force_kind or info["kind"]
+    dest_path = pathlib.Path(dest_path)
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+
+    if framed:
+        tile = Image.new("RGBA", (TILE_SIZE, TILE_SIZE), TILE_RGB + (255,))
+        if kind == "stencil":
+            tinted = Image.new("RGBA", src.size, _hex_to_rgb(tint_hex) + (255,))
+            tinted.putalpha(src.split()[3])
+            tile = Image.alpha_composite(tile, tinted)
+        else:
+            tile = Image.alpha_composite(tile, src)
+        mask = _rounded_mask(TILE_SIZE, TILE_RADIUS)
+        tile.putalpha(ImageChops.multiply(tile.split()[3], mask))
+        tile.save(dest_path, "PNG")
+        return info | {"kind": kind, "tint": tint_hex}
+
+    # --- diagram: bare silhouette on a transparent ground ---
+    out = Image.new("RGBA", src.size, (0, 0, 0, 0))
+    if kind == "stencil":
+        alpha = src.split()[3]
+        dilated_holes, raw_holes, _outside = _holes_and_outside(alpha)
+        # eyes: only inside the silhouette (dilated holes catch anti-aliased rims)
+        eyes_a = ImageChops.multiply(dilated_holes, ImageChops.invert(alpha))
+        # full blob (body + eyes) for the light-fill shadow
+        sil = ImageChops.lighter(alpha, raw_holes)
+
+        if _is_light_fill(tint_hex):
+            # soft shadow
+            sh_a = sil.filter(ImageFilter.GaussianBlur(radius=12)).point(lambda v: int(v * 0.32))
+            shadow = Image.new("RGBA", src.size, EYE_RGB + (255,))
+            shadow.putalpha(sh_a)
+            shifted = Image.new("RGBA", src.size, (0, 0, 0, 0))
+            shifted.paste(shadow, (0, 3), shadow)
+            out = Image.alpha_composite(out, shifted)
+            # thin silhouette outline (no box)
+            ring = ImageChops.subtract(sil.filter(ImageFilter.MaxFilter(9)), sil)
+            ring = ring.point(lambda v: int(v * 0.45))
+            outline = Image.new("RGBA", src.size, (40, 42, 48, 255))
+            outline.putalpha(ring)
+            out = Image.alpha_composite(out, outline)
+
+        eyes = Image.new("RGBA", src.size, EYE_RGB + (255,))
+        eyes.putalpha(eyes_a)
+        out = Image.alpha_composite(out, eyes)
+        body = Image.new("RGBA", src.size, _hex_to_rgb(tint_hex) + (255,))
+        body.putalpha(alpha)
+        out = Image.alpha_composite(out, body)
+    else:
+        out = Image.alpha_composite(out, src)
+    out.save(dest_path, "PNG")
+    return info | {"kind": kind, "tint": tint_hex}
+
+
+def mark_svg(shape, color_hex_value):
+    body = MARKS["shapes"][shape]
+    return (
+        f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' "
+        f"fill='{color_hex_value}' stroke='{color_hex_value}'>{body}</svg>"
+    )
+
+
+def resolve(agent_id, icons_dir, framed=False):
+    """-> dict(kind, icon, color, color_name, shape, mask, note)."""
+    if not agent_id:
+        return {"kind": "none", "icon": None, "color": None}
+    icons_dir = pathlib.Path(icons_dir)
+    key = agent_id[:8]
+    prof = load_profile(agent_id) or {"name": "", "shape": "", "color": ""}
+    tint, cname = color_hex(prof.get("color") or "")
+    note = ""
+    if not (prof.get("color") or ""):
+        note = "no avatarColor in profile; used neutral light gray"
+
+    src = None
+    for ext in ("png", "webp", "svg"):
+        f = AVATARS_DIR / f"{agent_id}.{ext}"
+        if f.exists():
+            src = f
+            break
+
+    if src and src.suffix.lower() in {".png", ".webp"}:
+        dest = icons_dir / f"av-{key}.png"
+        info = inspect_png(src)
+        if info["kind"] == "stencil":
+            tint, baked_raw, inverted = baked_fill(info)
+            cname = "black (inverted)" if inverted else (baked_raw or "")
+            if inverted:
+                note = "black stencil → off-white fill"
+            else:
+                note = ""
+        else:
+            # full-colour export: keep pixels, sample a fill for the card accent
+            tint, baked_raw, inverted = baked_fill(info)
+            cname = baked_raw or ""
+            note = "full-colour export used as-is"
+        info = render_avatar(src, tint, dest, force_kind=info["kind"], framed=framed)
+        kind = "stencil" if info["kind"] == "stencil" else "color"
+        return {
+            "kind": kind,
+            "icon": f"av-{key}",
+            "color": tint,
+            "accent": accent_hex(tint),
+            "color_name": cname,
+            "baked": baked_raw,
+            "inverted": inverted,
+            "shape": prof.get("shape") or "",
+            "mask": info.get("mask"),
+            "export_rgb": info.get("mean"),
+            "export_sat": info.get("sat"),
+            "note": note,
+        }
+
+    if src and src.suffix.lower() == ".svg":
+        import shutil
+
+        shutil.copy(src, icons_dir / f"av-{key}.svg")
+        return {
+            "kind": "image",
+            "icon": f"av-{key}",
+            "color": tint,
+            "color_name": cname,
+            "shape": prof.get("shape") or "",
+            "note": note or "svg used as-is",
+        }
+
+    if prof.get("shape") in MARKS["shapes"] and (prof.get("color") in MARKS["colors"] or not prof.get("color")):
+        (icons_dir / f"av-{key}.svg").write_text(mark_svg(prof["shape"], tint))
+        return {
+            "kind": "mark",
+            "icon": f"av-{key}",
+            "color": tint,
+            "color_name": cname,
+            "shape": prof["shape"],
+            "note": (note + " ").strip() + "stand-in SVG (no PNG export)",
+        }
+    return {"kind": "none", "icon": None, "color": None, "profile": prof, "note": "no export and no mark"}
+
+
+def contact_sheet(dest, names=None):
+    """Render all known avatars onto a light sheet with names."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    dest = pathlib.Path(dest)
+    tmp = dest.parent / ".avatar-sheet-icons"
+    tmp.mkdir(exist_ok=True)
+    items = names or list_agents()
+    hub = find_hub()
+    items = sorted(items, key=lambda t: t[0] != hub)   # hub first
+    rendered = []
+    for aid, name in items:
+        r = resolve(aid, tmp, framed=True)
+        src = tmp / f"{r['icon']}.png" if r.get("icon") else None
+        if src is None or not src.exists():
+            svg = tmp / f"{r.get('icon')}.svg" if r.get("icon") else None
+            src = svg
+        rendered.append((name, r, src))
+
+    cols = 4
+    rows = max(1, -(-len(items) // cols))
+    cell, gap, label_h, top = 200, 28, 72, 92
+    W = cols * cell + (cols + 1) * gap
+    H = top + rows * (cell + label_h) + (rows + 1) * gap
+    page = Image.new("RGB", (W, H), (247, 246, 242))
+    dr = ImageDraw.Draw(page)
+    try:
+        fontb = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 16)
+        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 13)
+        fontt = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 22)
+        fontk = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 13)
+    except OSError:
+        fontb = font = fontt = fontk = ImageFont.load_default()
+
+    def fit(text, font, max_w):
+        if dr.textlength(text, font=font) <= max_w:
+            return text
+        t = text
+        while t and dr.textlength(t + "…", font=font) > max_w:
+            t = t[:-1]
+        return t + "…"
+
+    dr.text((gap, 22), "Grok Bot avatars", fill=(22, 23, 26), font=fontt)
+    dr.text(
+        (gap, 54),
+        "Dark rounded tile, filled with each export’s baked colour. A black stencil becomes off-white with dark eyes.",
+        fill=(90, 92, 98),
+        font=fontk,
+    )
+
+    for i, (name, r, src) in enumerate(rendered):
+        row, col = divmod(i, cols)
+        x = gap + col * (cell + gap)
+        y = top + gap + row * (cell + label_h + gap)
+        if src and src.exists() and src.suffix.lower() == ".png":
+            av = Image.open(src).convert("RGBA").resize((cell, cell), Image.Resampling.LANCZOS)
+            page.paste(av, (x, y), av)
+        else:
+            dr.rounded_rectangle((x, y, x + cell, y + cell), 36, fill=(18, 19, 22))
+        hexv = r.get("color") or ""
+        dr.text((x, y + cell + 8), fit(name, fontb, cell), fill=(22, 23, 26), font=fontb)
+        if r.get("inverted"):
+            sub = f"{hexv}  from black"
+        else:
+            sub = hexv
+        dr.text((x, y + cell + 30), fit(sub, font, cell - 28), fill=(110, 112, 118), font=font)
+        if hexv:
+            sw = _hex_to_rgb(hexv)
+            dr.rounded_rectangle((x + cell - 20, y + cell + 30, x + cell - 2, y + cell + 48), 3, fill=sw, outline=(0, 0, 0, 40))
+
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    page.save(dest, "PNG")
+    print(f"sheet: {dest}")
+    return rendered
+
+
+if __name__ == "__main__":
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--sheet", help="write a contact sheet PNG of every bot's avatar")
+    a = ap.parse_args()
+    if a.sheet:
+        contact_sheet(a.sheet)
+    else:
+        ap.print_help()
+        sys.exit(1)

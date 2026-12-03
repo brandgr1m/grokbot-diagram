@@ -1,0 +1,183 @@
+{
+  "gmail": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/gmail.svg",
+    "file": "gmail.svg",
+    "bytes": 1323
+  },
+  "x": {
+    "source": "gilbarbara",
+    "url": "https://cdn.jsdelivr.net/gh/gilbarbara/logos/logos/x.svg",
+    "file": "x.svg",
+    "bytes": 733
+  },
+  "sheets": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/google-sheets.svg",
+    "file": "sheets.svg",
+    "bytes": 1496
+  },
+  "cloudflare": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/cloudflare.svg",
+    "file": "cloudflare.svg",
+    "bytes": 1473
+  },
+  "home": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/home.svg",
+    "file": "home.svg",
+    "bytes": 455
+  },
+  "phone": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/phone.svg",
+    "file": "phone.svg",
+    "bytes": 510
+  },
+  "orch": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/workflow.svg",
+    "file": "orch.svg",
+    "bytes": 427
+  },
+  "game": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/dices.svg",
+    "file": "game.svg",
+    "bytes": 529
+  },
+  "bot": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/bot.svg",
+    "file": "bot.svg",
+    "bytes": 451
+  },
+  "globe": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/globe.svg",
+    "file": "globe.svg",
+    "bytes": 404
+  },
+  "plane": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/plane.svg",
+    "file": "plane.svg",
+    "bytes": 494
+  },
+  "inbox": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/inbox.svg",
+    "file": "inbox.svg",
+    "bytes": 460
+  },
+  "tag": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/tag.svg",
+    "file": "tag.svg",
+    "bytes": 501
+  },
+  "claude": {
+    "source": "devicon",
+    "url": "https://raw.githubusercontent.com/devicons/devicon/master/icons/claude/claude-original.svg",
+    "file": "claude.svg",
+    "bytes": 1835
+  },
+  "gemini": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/gemini.svg",
+    "file": "gemini.svg",
+    "bytes": 3704
+  },
+  "monitor": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/monitor.svg",
+    "file": "monitor.svg",
+    "bytes": 421
+  },
+  "heartpulse": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/heart-pulse.svg",
+    "file": "heartpulse.svg",
+    "bytes": 508
+  },
+  "printer": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/printer.svg",
+    "file": "printer.svg",
+    "bytes": 481
+  },
+  "hourglass": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/hourglass.svg",
+    "file": "hourglass.svg",
+    "bytes": 509
+  },
+  "clock": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/clock.svg",
+    "file": "clock.svg",
+    "bytes": 344
+  },
+  "check": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/circle-check.svg",
+    "file": "check.svg",
+    "bytes": 358
+  },
+  "kickstarter": {
+    "source": "gilbarbara",
+    "url": "https://cdn.jsdelivr.net/gh/gilbarbara/logos/logos/kickstarter-icon.svg",
+    "file": "kickstarter.svg",
+    "bytes": 719
+  },
+  "windows": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/windows.svg",
+    "file": "windows.svg",
+    "bytes": 297
+  },
+  "telegram": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/telegram.svg",
+    "file": "telegram.svg",
+    "bytes": 1199
+  },
+  "antigravity": {
+    "source": "devicon",
+    "url": "https://raw.githubusercontent.com/devicons/devicon/master/icons/antigravity/antigravity-original.svg",
+    "file": "antigravity.svg",
+    "bytes": 9625
+  },
+  "google": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/google.svg",
+    "file": "google.svg",
+    "bytes": 8169
+  },
+  "bgg": {
+    "source": "explicit",
+    "url": "https://cf.geekdo-static.com/images/logos/bgg.svg",
+    "file": "bgg.svg",
+    "bytes": 29487
+  },
+  "walmart": {
+    "source": "explicit",
+    "url": "https://i5.walmartimages.com/dfw/63fd9f59-14e2/9d304ce6-96de-4331-b8ec-c5191226d378/v1/spark-icon.svg",
+    "file": "walmart.svg",
+    "bytes": 957
+  },
+  "amazon": {
+    "source": "official",
+    "url": "https://www.amazon.com/favicon.ico",
+    "file": "amazon.png",
+    "bytes": 658,
+    "note": "official favicon (amazon.com)"
+  },
+  "heart": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/heart.svg",
+    "file": "heart.svg",
+    "bytes": 446
+  }
+}

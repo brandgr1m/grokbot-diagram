@@ -1,0 +1,23 @@
+{
+  "_note": "Colour map for tinting stencil exports (avatars/<agent-id>.png) onto a near-black rounded tile. 'black' is off-white because the app shows a black-marked bot as a light shape with dark eye cutouts. orange is sampled from Claude Agent's unique pre-tinted export (#FF781C). Other hexes are tasteful saturated stands-ins; the app does not store exact colour values on the box. The 'shapes' SVGs are fallbacks only, used if no PNG export exists.",
+  "colors": {
+    "black": "#F3F0E8",
+    "gray": "#C8CAD0",
+    "blue": "#3D8BFF",
+    "orange": "#FF781C",
+    "violet": "#8B5CFF",
+    "brown": "#D4893A",
+    "yellow": "#F5C400",
+    "cyan": "#2EC9D6"
+  },
+  "shapes": {
+    "square": "<rect x='14' y='14' width='72' height='72' rx='16'/>",
+    "tablet": "<rect x='24' y='9' width='52' height='82' rx='12'/>",
+    "star": "<path d='M50 11 L61.5 37.5 L90 40.5 L68.5 59.5 L74.8 87.5 L50 73 L25.2 87.5 L31.5 59.5 L10 40.5 L38.5 37.5 Z' stroke-width='8' stroke-linejoin='round'/>",
+    "cloud": "<g><circle cx='34' cy='56' r='22'/><circle cx='56' cy='42' r='26'/><circle cx='74' cy='60' r='18'/><rect x='30' y='56' width='46' height='22' rx='11'/></g>",
+    "teardrop": "<path d='M50 7 C58 22 78 40 78 62 A28 28 0 0 1 22 62 C22 40 42 22 50 7 Z'/>",
+    "hex": "<path d='M50 8 L86 29 L86 71 L50 92 L14 71 L14 29 Z' stroke-width='8' stroke-linejoin='round'/>",
+    "house": "<path d='M50 9 L90 44 L90 88 L10 88 L10 44 Z' stroke-width='6' stroke-linejoin='round'/>",
+    "blob": "<path d='M52 8 C74 6 94 24 92 48 C91 70 80 92 56 92 C32 92 8 80 9 54 C10 30 28 10 52 8 Z'/>"
+  }
+}

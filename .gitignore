@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+*.work/
+
+# Each user's own data stays on their box
+avatars/
+out/
+icons/av-*
+.avatar-sheet-icons/
