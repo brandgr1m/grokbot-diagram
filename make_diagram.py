@@ -19,6 +19,7 @@ ICONS = ROOT / "icons"
 CANVAS_W = 920          # css px; PNG scale is chosen so the PNG is <= 1600px wide
 PAGE_PAD = 24
 MAX_PNG_W = 1600
+LABEL_CHAR_W = 8.7      # css px per character of an edge label (13.5px mono + 0.04em tracking)
 esc = html.escape
 
 def generalize_public(spec):
@@ -53,7 +54,7 @@ def short_name(name):
 # ---------------------------------------------------------------- icons
 def ensure_icons(spec):
     """Every icon name used must exist in icons/. Missing ones are fetched via spec['icons'] (name -> fetch spec)."""
-    used = {"user", "orch", "bot", "hourglass"}
+    used = {"user", "orch", "bot", "hourglass", "check"}
     for b in spec["bots"]:
         used.add(b.get("icon", "bot")); used.update(b.get("services", []))
     for g in spec["groups"]:
@@ -90,7 +91,10 @@ def build_html(spec, icon, edges_svg="", height=None):
         wp = (f'<div class="grp waiting" id="waitpanel"><div class="g-label"><img src="{ic("hourglass")}" alt="">'
               f'Waiting on {esc(spec.get("user", {}).get("name", "you"))}<span class="g-count">{len(waiting)}</span></div>{items}</div>')
     else:
-        wp = '<div class="grp waiting" id="waitpanel"><div class="g-label">Waiting on you</div><div class="wnone">Nothing waiting.</div></div>'
+        who = spec.get("user", {}).get("name", "you")
+        who = "you" if who.lower() in {"me", "you"} else who
+        wp = (f'<div class="grp waiting empty" id="waitpanel"><div class="g-label">'
+              f'<img src="{ic("check")}" alt="">Nothing waiting on {esc(who)}</div></div>')
 
     gh = ""
     for gi, g in enumerate(groups, 1):
@@ -231,11 +235,34 @@ def edges(spec, m):
     # from the spine without crossing that text: run those from the side of the hub tile instead.
     side = [t for t in targets if t[0] < hub['b'] + 26]
     targets = [t for t in targets if t[0] >= hub['b'] + 26]
-    for k, (y, r, h) in enumerate(side):
-        x0 = th['r'] + 6
-        xm = x0 + 10 + 8 * k
-        out.append(f'<path class="e" d="M{x0:.0f} {th["cy"]:.0f} H{xm:.0f} V{y:.0f} H{r["l"] - 4:.0f}" marker-end="url(#ar)"/>')
-        if h.get("label"): text("a", r['l'] - 12, y - 8, h["label"], anchor="end")
+    def fit_label(x, y, s, room):
+        """Label starting at x; squeezed (not wrapped) if it would run past `room` px."""
+        if not s: return
+        need = len(s) * LABEL_CHAR_W
+        squeeze = f' textLength="{room:.0f}" lengthAdjust="spacingAndGlyphs"' if need > room else ""
+        out.append(f'<text class="el a" x="{x:.0f}" y="{y:.0f}"{squeeze}>{esc(s)}</text>')
+    if side:
+        # One small trunk off the right of the hub tile, like the main spine: out from the
+        # tile, a short vertical lane, and a branch into each card. A card level with the
+        # tile is reached in one straight line.
+        x0, cy = th['r'] + 6, th['cy']
+        lane = x0 + 16
+        rows = []
+        for y, r, h in side:
+            if r['t'] + 6 <= cy <= r['b'] - 6:
+                y = cy
+            rows.append((y, r, h))
+        ys = [y for y, _, _ in rows]
+        lo, hi = min(ys + [cy]), max(ys + [cy])
+        out.append(f'<path class="e" d="M{x0:.0f} {cy:.0f} H{lane:.0f}"/>')
+        if hi - lo > 1:
+            out.append(f'<path class="e" d="M{lane:.0f} {lo:.0f} V{hi:.0f}"/>')
+        for y, r, h in rows:
+            end = r['l'] - 4
+            out.append(f'<path class="e" d="M{lane:.0f} {y:.0f} H{end:.0f}" marker-end="url(#ar)"/>')
+            if lo < y < hi:
+                out.append(f'<circle cx="{lane:.0f}" cy="{y:.0f}" r="3" fill="var(--color-accent)"/>')
+            fit_label(lane + 8, y - 8, h.get("label"), end - lane - 16)
     if targets:
         last = targets[-1][0]
         out.append(f'<path class="e" d="M{spine_x:.0f} {hub["b"] + 4:.0f} V{last:.0f}"/>')

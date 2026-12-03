@@ -53,6 +53,8 @@ svg.edges { position:absolute; left:0; top:0; pointer-events:none; }
 .grp.green  { --gb: var(--pal-green-b);  --gt: var(--pal-green-t);  --gi: var(--pal-green-i); }
 .grp.violet { --gb: var(--pal-violet-b); --gt: var(--pal-violet-t); --gi: var(--pal-violet-i); }
 .grp.waiting { --gb: var(--color-warn); --gt: var(--color-warn-tint); --gi: var(--color-warn-ink); border-style: dashed; padding-bottom: 16px; gap: 8px; }
+.grp.waiting.empty { --gb: var(--color-rule); --gt: transparent; --gi: var(--color-muted); padding: 10px 14px; }
+.grp.waiting.empty .g-label { position: static; font-weight: 500; }
 .grp .g-count { margin-left: 6px; font-family: var(--font-mono); font-size: 13px; font-weight: 600;
   background: var(--color-warn); color: #fff; border-radius: 999px; padding: 1px 9px; }
 .witem { display:flex; gap: 10px; align-items: baseline; font-size: 15px; line-height: 1.4; color: var(--color-ink); }
