@@ -10,7 +10,7 @@ A daily picture of what your Grok Bots did: who worked on what, which bot handed
 
 Send any of your Grok Bots (the Orchestrator works best) something like:
 
-> Clone https://github.com/OWNER/grokbot-diagram, read AGENTS.md, and make today's diagram for me.
+> Clone https://github.com/tarmacjupiter/grokbot-diagram, read AGENTS.md, and make today's diagram for me.
 
 The bot then:
 
