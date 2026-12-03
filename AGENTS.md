@@ -16,7 +16,7 @@ The last line must say `SETUP OK`. If it says `SETUP FAILED`, tell your owner wh
 .venv/bin/python discover.py --user "Me"
 ```
 
-This writes `out/YYYY-MM-DD.json` with every bot on the box, named for today's date. Use the exact path it prints in every later step. Use the owner's first name instead of `Me` only if they asked for it. If it says no bots were found, copy `examples/example.json` to `out/YYYY-MM-DD.json` and write the bot list by hand.
+This writes `out/YYYY-MM-DD.json` with every bot on the box, named for today's date. Use the exact path it prints in every later step. Check its bot count against the bots your owner has. If it warns that a bot folder had a problem, that bot is still listed by its id: fill in its name from its history, and tell your owner about the warning. Use the owner's first name instead of `Me` only if they asked for it. If it says no bots were found, copy `examples/example.json` to `out/YYYY-MM-DD.json` and write the bot list by hand.
 
 **This file is only a starting point.** The Orchestrator is the hub, and every other bot starts as `"idle": true` in a single "Bots" group with no lines. If you rendered it now, you'd get a page of "no activity" chips; `make_diagram.py` warns you when that happens. Steps 3 and 4 fill it in.
 
@@ -50,18 +50,28 @@ Edit `out/YYYY-MM-DD.json`:
 
 `examples/example.json` shows a finished spec, and the README has the full field list.
 
-## 5. Avatars (optional, makes it look like the app)
+## 5. Avatars: collect the ones the diagram would have to guess
 
-You usually don't need this step. Without exports, each bot is drawn from its profile's `avatarShape` and `avatarColor` using the app's own outline for that shape (`avatar_shapes/`), which looks the same as its real avatar. A bot whose profile has no shape or colour is different: the app picks a look for it but never stores it on the box, so the diagram can only guess. `make_diagram.py` lists those bots by name and id at the end of its output. Collect real avatars for exactly those bots (and any others only if the owner asks). Put each export in `avatars/<agent-id>.png`. Do it **one bot at a time**: `UpdateAvatar` with `action: "copy"` always writes the same `/workspace/profile-picture.png`, so two bots copying at once overwrite each other's pictures.
+Most bots need nothing here. Each bot is drawn from its profile's `avatarShape` and `avatarColor` using the app's own outline for that shape (`avatar_shapes/`), which looks the same as its real avatar. A bot whose profile has no shape or colour is different: the app picks a look for it but never stores it on the box, so the diagram can only guess. Find those bots:
+
+```bash
+.venv/bin/python avatars.py --check
+```
+
+If it says all avatars are covered, go to step 6. Otherwise collect a real avatar for each bot it lists. Collected avatars are also kept in a shared store on this box (`/workspace/.grokbot-diagram/avatars/`), so each bot only ever needs collecting once, even from a fresh clone or by another bot.
+
+- **If you're on the list**, collect your own avatar first. Nobody else is involved, so there's no race.
+- **For the others**, if you can message other bots, collect them one at a time with the steps below.
+- **If you can't message other bots**, skip them; they keep a guessed look. When you send the diagram, tell the owner which bots are guessed, and that asking the Orchestrator to do AGENTS.md step 5 once fixes them for good.
+
+Do it **one bot at a time**: `UpdateAvatar` with `action: "copy"` always writes the same `/workspace/profile-picture.png`, so two bots copying at once overwrite each other's pictures.
 
 0. Run `mkdir -p avatars` in the repo folder; it's git-ignored, so a fresh clone may not have it (`setup.sh` makes it too). If `/workspace/profile-picture.png` already exists, it belongs to whichever bot copied last. Never save it as anyone's avatar.
-1. Before asking bot N, note the picture's modification time: `stat -c %Y /workspace/profile-picture.png` (skip if the file doesn't exist).
-2. Ask only bot N to run `UpdateAvatar` `copy`, then right away run `cp /workspace/profile-picture.png <repo>/avatars/<its agent id>.png`, and reply with the `md5sum` of both files. It must not change its avatar.
-3. Check that the two hashes match, that the picture's modification time is newer than the one you noted in step 1 (so bot N really wrote it, even if it's identical to an older copy of the same bot's avatar), and that no other bot's file in `avatars/` has the same hash. Only then move on to bot N+1.
+1. Before each copy, note the picture's modification time: `stat -c %Y /workspace/profile-picture.png` (skip if the file doesn't exist).
+2. Run `UpdateAvatar` `copy` yourself (for your own avatar), or ask only bot N to run it. Right away, run `cp /workspace/profile-picture.png <repo>/avatars/<agent id>.png` and take the `md5sum` of both files. Nobody changes their avatar.
+3. Check that the two hashes match, that the picture's modification time is newer than the one you noted in step 1 (so that bot really wrote it, even if it's identical to an older copy of its own avatar), and that no other bot's file in `avatars/` has the same hash. Only then move on to the next bot.
 
-If `UpdateAvatar` isn't available to you or to a bot, skip that bot; it keeps its stand-in. Don't use a picture you can't trace to that bot's own copy.
-
-Once they're in `avatars/`, the next render uses them. You can check them all with `.venv/bin/python avatars.py --sheet out/avatars-sheet.png`.
+If `UpdateAvatar` isn't available to you or to a bot, skip that bot; it keeps its guessed look. Don't use a picture you can't trace to that bot's own copy. Run `avatars.py --check` again at the end; the next render saves what you collected to the shared store. You can see every avatar with `.venv/bin/python avatars.py --sheet out/avatars-sheet.png`.
 
 ## 6. Render
 
@@ -88,10 +98,10 @@ Fix the spec and render again if anything is wrong. Then send the PNG to your ow
 
 ## 8. Public copies (only when the owner asks for one to post)
 
-Before running `--public`, read every line as a stranger would. Health, money amounts, addresses, other people's names, and the names of private sites or vendors must not appear. Put a safer wording for each such line in `redact.text`, as `{"exact line": "public wording"}`. Use `redact.services` to swap a bot's logos, as `{"<bot id>": ["home"]}`. Render with `--public`, open the PNG, and check again.
+Before running `--public`, read every line as a stranger would. Health, money amounts, addresses, people's names (including your owner's own name, as in "Sam's PC"), and the names of private sites or vendors must not appear. Put a safer wording for each such line in `redact.text`, as `{"exact line": "public wording"}`. Use `redact.services` to swap a bot's logos, as `{"<bot id>": ["home"]}`. Render with `--public`, open the PNG, and check again.
 
 ## Rules
 
-- Your owner's spec, avatars and PNGs stay in `out/` and `avatars/`. Both are git-ignored. Never commit or push them.
-- Don't edit files outside `out/` and `avatars/` unless the owner asks you to change how the diagram looks.
-- To update the repo later, run `git pull` and then `bash setup.sh` again.
+- Your owner's spec, avatars and PNGs stay in `out/` and `avatars/` (both git-ignored) and the shared avatar store. Never commit or push them.
+- Don't edit files outside `out/` and `avatars/` unless the owner asks you to change how the diagram looks. (The renderer itself saves collected avatars to the shared store; that's expected.)
+- Next time, reuse your clone: `git pull`, then `bash setup.sh`. A fresh clone works too; collected avatars come back from the shared store.

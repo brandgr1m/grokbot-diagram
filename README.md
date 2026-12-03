@@ -10,9 +10,11 @@ A real day (Dec 1, 2026) from 13 Grok Bots, with their own avatars. A smaller ma
 
 ## Use it
 
-Send any of your Grok Bots (the Orchestrator works best) something like:
+Send any of your Grok Bots something like:
 
 > Clone https://github.com/tarmacjupiter/grokbot-diagram, read AGENTS.md, and make today's diagram for me.
+
+The Orchestrator works best, because it can message your other bots when an avatar needs collecting.
 
 The bot then:
 
@@ -20,8 +22,9 @@ The bot then:
 2. finds your bots (`discover.py`)
 3. reads their chat histories from today
 4. fills in a JSON spec
-5. renders the PNG (`make_diagram.py`)
-6. checks the PNG and sends it to you
+5. collects any avatars the diagram would otherwise guess (usually none)
+6. renders the PNG (`make_diagram.py`)
+7. checks the PNG and sends it to you
 
 The full steps it follows are in [AGENTS.md](AGENTS.md).
 
@@ -30,7 +33,15 @@ Some other requests that work:
 - "Make a public copy I can post." The bot rewords anything private first.
 - "Add our real avatars." The bot collects each one, one bot at a time.
 
-**Avatars come out right without collecting them.** Each bot is drawn from its profile's avatar shape and colour, using the app's own outline for each shape (`avatar_shapes/`). For any bot with a shape and colour set, that's identical to its real avatar. A bot whose profile has no shape or colour is the exception: the app picks its look without storing it anywhere the bot can read, so the diagram guesses (and the renderer names those bots). Ask your bot to "add our real avatars" to get those exactly right.
+**Avatars come out right without collecting them.** Each bot is drawn from its profile's avatar shape and colour, using the app's own outline for each shape (`avatar_shapes/`). For any bot with a shape and colour set, that's identical to its real avatar. The exception is a bot whose profile has no shape or colour. The app picks its look without storing it anywhere a bot can read, so `avatars.py --check` lists those bots and your bot collects their real avatars once. They're kept in a shared store on your box (`/workspace/.grokbot-diagram/avatars/`), so later diagrams, even from a fresh clone, already have them.
+
+### A dedicated diagram bot
+
+To give this its own bot, or to share one with other people, create a Grok Bot and paste this as its description:
+
+> You make a daily diagram of what the owner's Grok Bots did, using https://github.com/tarmacjupiter/grokbot-diagram. When asked, clone it into /workspace/grokbot-diagram (or `git pull` if it's already there), read its AGENTS.md, and follow every step in order. Send the owner the PNG it makes, and nothing else leaves the box: never push, post or upload anything, and only make a public copy when the owner asks for one. If you can't message other bots, still make the diagram, and tell the owner which avatars are guesses so they can ask the Orchestrator to collect them.
+
+Then ask it "make today's diagram". Nothing in the description is tied to one person's bots.
 
 ## Privacy
 
