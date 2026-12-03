@@ -6,7 +6,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 VPY="${VPY:-.venv/bin/python}"   # override to test without the venv
 OUT=out/smoke
-export GROKBOT_AVATAR_CACHE=""   # keep test bots out of a real box's shared avatar store
+export GROKBOT_AVATAR_STORE=""   # keep test bots out of a real box's avatar store
+export GROKBOT_PROFILE_PICTURE="$OUT/profile-picture.png"   # never touch the real shared /workspace/profile-picture.png
 rm -rf "$OUT"; mkdir -p "$OUT"
 fail() { echo "SMOKE FAILED: $*"; exit 1; }
 step() { echo; echo "== $*"; }
@@ -75,6 +76,27 @@ grep -q "^avatar xgrowth .*picked" "$OUT/standin.log" || fail "a bot with no ava
 grep -q "Nothing waiting on" "$OUT/standin.html" || fail "the empty waiting panel is not the compact one"
 if ls "$OUT/standin.work/icons/"av-*.svg >/dev/null 2>&1; then fail "a stand-in fell back to a drawn SVG instead of the app's outline"; fi
 
+step "guessed avatars are marked, real stand-ins aren't, and --strict-avatars fails on guesses"
+n=$(grep -c "MARKED as a guess" "$OUT/standin.log" || true)
+[ "$n" -eq 1 ] || fail "expected exactly 1 marked guess (X Growth), got $n"
+grep -q "WARNING: 1 avatar(s) in this diagram are GUESSES" "$OUT/standin.log" || fail "no loud warning banner for the guessed avatar"
+"$VPY" - "$OUT/standin.work/icons" <<'EOF2'
+import sys, glob
+from PIL import Image
+def badge(name):   # a pixel on the dark "?" badge, bottom right, clear of the glyph
+    return Image.open(glob.glob(f"{sys.argv[1]}/av-{name}.png")[0]).convert("RGBA").getpixel((471, 421))
+guess, real = badge("f0000007"), badge("f0000002")
+assert guess == (43, 45, 51, 255), f"guessed avatar has no ? badge: {guess}"
+assert real != guess, f"a real stand-in was marked: {real}"
+print("badge ok")
+EOF2
+if "$VPY" make_diagram.py "$OUT/disc.json" "$OUT/strict.png" --no-dark --avatars "$OUT/no-exports" --strict-avatars >"$OUT/strict.log" 2>&1; then
+  fail "--strict-avatars rendered a diagram with a guessed avatar"
+fi
+[ ! -e "$OUT/strict.png" ] || fail "--strict-avatars left a PNG behind"
+"$VPY" make_diagram.py "$OUT/disc.json" "$OUT/strict-ok.png" --no-dark --avatars "$FAKE/avatars" --strict-avatars >"$OUT/strict-ok.log" 2>&1 \
+  || { tail -3 "$OUT/strict-ok.log"; fail "--strict-avatars failed although every bot has an export"; }
+
 step "contact sheet shows stand-ins, not black tiles"
 "$VPY" - "$OUT" <<'EOF'
 import pathlib, sys
@@ -97,23 +119,46 @@ print("sheet ok")
 EOF
 unset GROKBOT_AGENTS_DIR
 
-step "collected avatars survive a fresh clone (shared avatar store)"
-export GROKBOT_AGENTS_DIR="$FAKE/agents" GROKBOT_AVATAR_CACHE="$OUT/cache"
+step "collect_avatar.py: accepts a fresh export; rejects a leftover, a duplicate and a missing --begin"
+XG=f0000007-0000-4000-8000-000000000007; FL=f0000002-0000-4000-8000-000000000002
+export GROKBOT_AGENTS_DIR="$FAKE/agents" GROKBOT_AVATAR_STORE="$OUT/store"
+PIC="$GROKBOT_PROFILE_PICTURE"
+rejects() { if "$VPY" collect_avatar.py "$@" >"$OUT/collect.log" 2>&1; then fail "collect_avatar.py $* was accepted, should be rejected: $1"; fi; grep -q "REJECTED" "$OUT/collect.log" || fail "no REJECTED message for $*"; }
 "$VPY" avatars.py --check | tee "$OUT/check-before.log"
-grep -q "f0000007-0000-4000-8000-000000000007  X Growth" "$OUT/check-before.log" || fail "avatars.py --check did not list the bot that needs collecting"
-"$VPY" make_diagram.py "$OUT/disc.json" "$OUT/cache-a.png" --no-dark --avatars "$FAKE/avatars" >"$OUT/cache-a.log" 2>&1   || { tail -3 "$OUT/cache-a.log"; fail "render that fills the avatar store failed"; }
-n=$(ls "$OUT/cache/"*.png 2>/dev/null | wc -l)
-[ "$n" -eq 7 ] || fail "expected 7 avatars saved to the shared store, got $n"
+grep -q "$XG  X Growth" "$OUT/check-before.log" || fail "avatars.py --check did not list the bot that needs collecting"
+rejects $XG                                              # no --begin
+cp "$FAKE/avatars/f0000003-0000-4000-8000-000000000003.png" "$PIC"   # a leftover: another bot's export
+sleep 1
+"$VPY" collect_avatar.py --begin $XG
+"$VPY" collect_avatar.py --begin $FL >/dev/null 2>&1 && fail "a second --begin was allowed while one was pending"
+rejects $FL                                              # wrong bot while another is pending
+rejects $XG                                              # the leftover is older than --begin
+sleep 1
+cp "$FAKE/avatars/$XG.png" "$PIC"
+"$VPY" collect_avatar.py $XG || fail "a fresh export was rejected"
+[ -s "$OUT/store/$XG.png" ] && grep -q "\"md5\"" "$OUT/store/manifest.json" || fail "avatar or manifest missing from the store"
+"$VPY" collect_avatar.py --begin $FL >/dev/null
+sleep 1
+cp "$FAKE/avatars/$XG.png" "$PIC"                        # fresh file, but it is X Growth's avatar again
+rejects $FL
+grep -q "identical to another bot's avatar" "$OUT/collect.log" || fail "duplicate was rejected for the wrong reason: $(tail -1 "$OUT/collect.log")"
+"$VPY" collect_avatar.py --cancel >/dev/null
+[ ! -e "$OUT/store/$FL.png" ] || fail "a rejected avatar reached the store"
+
+step "the store is used by a fresh clone, and nothing but the collector writes to it"
+cp "$FAKE/avatars/$FL.png" "$OUT/store/$FL.png"          # a stray file the manifest doesn't vouch for
 mkdir -p "$OUT/fresh-clone-avatars"
+"$VPY" avatars.py --check | grep -q "all avatars covered" || fail "avatars.py --check still lists X Growth after it was collected"
 "$VPY" make_diagram.py "$OUT/disc.json" "$OUT/cache-b.png" --no-dark --avatars "$OUT/fresh-clone-avatars" >"$OUT/cache-b.log" 2>&1   || { tail -3 "$OUT/cache-b.log"; fail "render from the avatar store failed"; }
-"$VPY" avatars.py --check | grep -q "all avatars covered" || fail "avatars.py --check still lists bots after their avatars were collected"
-n=$(grep -c "^avatar .* stencil " "$OUT/cache-b.log" || true)
-[ "$n" -eq 7 ] || fail "a fresh clone didn't use the shared avatar store (got $n real avatars, want 7)"
+grep -q "^avatar xgrowth .*stencil " "$OUT/cache-b.log" || fail "a fresh clone didn't use X Growth's collected avatar"
+if grep -q "MARKED as a guess" "$OUT/cache-b.log"; then fail "a collected avatar was still marked as a guess"; fi
+grep -q "^avatar flight .*standin " "$OUT/cache-b.log" || fail "a stray, unverified file in the store was used"
+"$VPY" make_diagram.py "$OUT/disc.json" "$OUT/cache-a.png" --no-dark --avatars "$FAKE/avatars" >/dev/null 2>&1
 "$VPY" make_diagram.py examples/example.json "$OUT/cache-c.png" --no-dark --avatars examples/avatars >/dev/null 2>&1
-n=$(ls "$OUT/cache/"*.png 2>/dev/null | wc -l)
-[ "$n" -eq 7 ] || fail "the made-up example's avatars leaked into the shared store ($n files)"
+n=$(ls "$OUT/store/"*.png | wc -l)
+[ "$n" -eq 2 ] || fail "a render wrote to the avatar store (expected X Growth + the stray file, got $n files)"
 unset GROKBOT_AGENTS_DIR
-export GROKBOT_AVATAR_CACHE=""
+export GROKBOT_AVATAR_STORE=""
 
 step "two renders at the same time don't clobber each other's avatars"
 "$VPY" make_diagram.py examples/example.json "$OUT/par-a.png" --no-dark --avatars examples/avatars >"$OUT/par-a.log" 2>&1 &

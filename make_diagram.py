@@ -12,6 +12,7 @@ fonts+icons) -> PNG(s) via skill/scripts/render_png.py. Nothing is published or 
 """
 import argparse, base64, copy, html, json, pathlib, subprocess, sys, tempfile
 import avatars as AVM
+from collections import Counter
 
 ROOT = pathlib.Path(__file__).resolve().parent
 SKILL = ROOT / "skill"
@@ -291,6 +292,23 @@ def edges(spec, m):
     return "".join(out)
 
 # ---------------------------------------------------------------- main
+def guess_banner(guessed):
+    """Loud stderr warning for bots whose avatar is a guess."""
+    bar = "!" * 78
+    lines = [bar, f"!! WARNING: {len(guessed)} avatar(s) in this diagram are GUESSES, not the bots' real avatars",
+             bar,
+             "These bots have no avatarShape or avatarColor in their profile and no collected avatar,",
+             "so a look was picked from the agent id. They are drawn with a dashed outline and a '?'",
+             "badge so nobody mistakes them for real. This diagram is NOT final. Fix it:"]
+    lines += [f"    {name}  {agent}" for name, agent in guessed]
+    lines += ["Collect each one (AGENTS.md step 5, REQUIRED, one bot at a time):",
+              "    1. .venv/bin/python collect_avatar.py --begin <agent-id>",
+              "    2. ask that bot to run UpdateAvatar action=copy (message text is in AGENTS.md)",
+              "    3. .venv/bin/python collect_avatar.py <agent-id>",
+              "Then render again. (--strict-avatars makes this a failure instead of a warning.)", bar]
+    return "\n" + "\n".join(lines) + "\n"
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):   # non-UTF-8 consoles (Windows) choke on arrows
         stream.reconfigure(encoding="utf-8", errors="replace")
@@ -301,7 +319,11 @@ def main():
     ap.add_argument("--public", "--generalize", dest="public", action="store_true",
                     help="apply the spec's \"redact\" map (public wording, swapped logos) before drawing")
     ap.add_argument("--avatars", default=None,
-                    help="folder of avatar exports named <agent-id>.png (default: ./avatars)")
+                    help="folder of avatar exports named <agent-id>.png (default: ./avatars). Verified avatars "
+                         "from collect_avatar.py (the per-box store) are used first.")
+    ap.add_argument("--strict-avatars", action="store_true",
+                    help="fail (exit 3, nothing rendered) if any bot's avatar would be a guess: no shape or "
+                         "colour in its profile and no collected avatar")
     a = ap.parse_args()
     spec = json.loads(pathlib.Path(a.spec).read_text(encoding="utf-8"))
     if a.public:
@@ -328,9 +350,6 @@ def main():
     wicons = tmp / "icons"
     shutil.rmtree(wicons, ignore_errors=True)
     shutil.copytree(ICONS, wicons, ignore=shutil.ignore_patterns("av-*", "manifest.json"))
-    saved = AVM.sync_avatar_cache()
-    if saved:
-        print(f"saved {saved} collected avatar(s) to {AVM.AVATAR_CACHE} for later renders on this box", file=sys.stderr)
     AV.clear()
     hub_agent = spec.get("hub", {}).get("agent") or AVM.find_hub()
     who = [("hub", hub_agent, spec.get("hub", {}).get("name", "Orchestrator"))] + \
@@ -347,12 +366,18 @@ def main():
             if r["kind"] in ("standin", "mark"):
                 guessed.append((name, agent))
         print(f'avatar {bid:10s} {r["kind"]:8s} shape={r.get("shape") or "-":8s} color={r.get("color_name") or "-":8s} {r.get("color") or ""}  mask={r.get("mask") or "-"}  {r.get("note") or ""}')
+    sources = Counter(r.get("export_source") for r in AV.values() if r.get("export_source"))
+    if sources:
+        print(f"avatars: {sources.get('store', 0)} verified (store: {AVM.collector_dir()}), "
+              f"{sources.get('folder', 0)} from the avatars folder ({AVM.AVATARS_DIR}), not verified", file=sys.stderr)
     if guessed:
-        print(f"\nnote: {len(guessed)} bot(s) have no avatar shape or colour in their profile, so their avatar is a guess.\n"
-              "  The app picks a look for them but doesn't store it on the box. To show their real avatar,\n"
-              "  collect it with UpdateAvatar copy into avatars/<agent-id>.png (AGENTS.md step 5):", file=sys.stderr)
-        for name, agent in guessed:
-            print(f"    {name}  {agent}", file=sys.stderr)
+        sys.stdout.flush()
+        print(guess_banner(guessed), file=sys.stderr)
+        if a.strict_avatars:
+            shutil.rmtree(tmp, ignore_errors=True)
+            print(f"--strict-avatars: {len(guessed)} bot(s) would get a guessed avatar, so nothing was "
+                  "rendered. Collect them (AGENTS.md step 5) and render again.", file=sys.stderr)
+            sys.exit(3)
     py = sys.executable
     def build(doc, name):
         draft = tmp / f"{name}.draft.html"; draft.write_text(doc, encoding="utf-8")

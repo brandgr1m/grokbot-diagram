@@ -15,7 +15,16 @@ to the spec's Lucide icon.
 
 Profile data comes from $GROKBOT_AGENTS_DIR/<id>/profile.json (default
 /home/box/agent-data/agents, where a Grok Bot box keeps them), else the
-snapshot avatars/profiles.json. Exports live in AVATARS_DIR (default ./avatars).
+snapshot avatars/profiles.json.
+
+Where exports come from, best first:
+  1. the per-box avatar store ($GROKBOT_AVATAR_STORE, default
+     /workspace/grokbot-diagram-data/avatars/): only collect_avatar.py writes there, and a
+     file counts only if the store's manifest.json has its md5. A stray file is ignored.
+  2. AVATARS_DIR (default ./avatars, or --avatars DIR): files put there by hand. Used as
+     real avatars, but never copied to the store.
+A bot with neither, and no avatarShape or avatarColor in its profile, gets a guessed look,
+and its avatar is marked as a stand-in (dashed outline and a "?" badge).
 """
 from __future__ import annotations
 
@@ -29,40 +38,75 @@ SHAPES_DIR = ROOT / "avatar_shapes"   # the app's outline for each avatarShape, 
 MARKS = json.loads((ROOT / "avatar_marks.json").read_text(encoding="utf-8"))
 
 
-def _avatar_cache():
-    """Per-box store of collected avatars, shared by every bot and every clone on the box, so
-    an avatar collected once survives a fresh clone. On by default only on a Grok Bot box
-    (where /workspace exists); set GROKBOT_AVATAR_CACHE to choose a folder, or to "" for none."""
-    env = os.environ.get("GROKBOT_AVATAR_CACHE")
+STORE_ENV = "GROKBOT_AVATAR_STORE"
+DEFAULT_STORE = "/workspace/grokbot-diagram-data/avatars"   # not a dot folder: box replacement wipes those
+MANIFEST_NAME = "manifest.json"
+UUID_RE = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+
+
+def _avatar_store():
+    """The per-box store of verified avatars, shared by every bot and every clone on the box.
+    On by default only on a Grok Bot box (where /workspace exists); set GROKBOT_AVATAR_STORE
+    to choose a folder, or to "" for none."""
+    env = os.environ.get(STORE_ENV)
     if env is not None:
         return pathlib.Path(env) if env else None
-    return pathlib.Path("/workspace/.grokbot-diagram/avatars") if pathlib.Path("/workspace").is_dir() else None
+    return pathlib.Path(DEFAULT_STORE) if pathlib.Path("/workspace").is_dir() else None
 
 
-AVATAR_CACHE = _avatar_cache()
+AVATAR_STORE = _avatar_store()
 
 
-def sync_avatar_cache():
-    """Copy every collected export in AVATARS_DIR (<agent-id>.png) into the box cache.
-    Returns how many were copied; never fails the render if the cache isn't writable."""
-    if not AVATAR_CACHE or not AVATARS_DIR.is_dir():
-        return 0
-    if (ROOT / "examples") in AVATARS_DIR.resolve().parents or AVATARS_DIR.resolve() == (ROOT / "examples"):
-        return 0          # the made-up example's avatars aren't anyone's bots
-    import re, shutil
-    n = 0
+def collector_dir():
+    """Where collect_avatar.py writes and the renderer looks for verified avatars: the box
+    store, or this clone's avatars/ folder when there is no store (a PC, say)."""
+    return AVATAR_STORE or (ROOT / "avatars")
+
+
+def md5_file(path):
+    h = hashlib.md5()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 16), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def read_manifest(folder=None):
+    """{agent_id: entry} from <folder>/manifest.json; {} when there isn't one."""
+    p = (folder or collector_dir()) / MANIFEST_NAME
     try:
-        AVATAR_CACHE.mkdir(parents=True, exist_ok=True)
-        for f in AVATARS_DIR.glob("*.png"):
-            if not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", f.stem):
-                continue
-            dest = AVATAR_CACHE / f.name
-            if not dest.exists() or dest.read_bytes() != f.read_bytes():
-                shutil.copy2(f, dest)
-                n += 1
+        return json.loads(p.read_text(encoding="utf-8")).get("avatars", {})
+    except (OSError, ValueError):
+        return {}
+
+
+def verified_avatar(agent_id, folder=None):
+    """Path of this bot's avatar in the store if collect_avatar.py put it there: the file must
+    exist and match the md5 the manifest recorded. Anything else in the folder is ignored."""
+    folder = folder or collector_dir()
+    f = folder / f"{agent_id}.png"
+    entry = read_manifest(folder).get(agent_id)
+    try:
+        if entry and f.is_file() and md5_file(f) == entry.get("md5"):
+            return f
     except OSError:
         pass
-    return n
+    return None
+
+
+def find_export(agent_id):
+    """(path, source) of the avatar to draw for this bot, or (None, None).
+    source is "store" (verified) or "folder" (a file in AVATARS_DIR, not verified)."""
+    v = verified_avatar(agent_id)
+    if v:
+        return v, "store"
+    for ext in ("png", "webp", "svg"):
+        f = AVATARS_DIR / f"{agent_id}.{ext}"
+        if f.exists():
+            return f, "folder"
+    return None, None
+
+
 TILE_RGB = (18, 19, 22)          # near-black tile, used only on the contact sheet
 EYE_RGB = (20, 21, 24)           # #141518, eye cutouts on the diagram (no tile behind)
 TILE_SIZE = 512
@@ -323,7 +367,7 @@ EYE_DY = {"teardrop": 14, "house": 12, "cloud": 6}
 DEFAULT_SHAPE = "blob"           # stand-in for a bot whose profile has no avatarShape
 
 
-def mark_svg(shape, color_hex_value):
+def mark_svg(shape, color_hex_value, guessed=False):
     """Stand-in avatar: the profile's shape in its colour, with dark eyes. Light fills
     (off-white, gray) get a thin dark outline so they don't vanish on a white card."""
     body = MARKS["shapes"][shape]
@@ -336,6 +380,12 @@ def mark_svg(shape, color_hex_value):
                    "<feComposite in2='d' operator='in'/>"
                    "<feMerge><feMergeNode/><feMergeNode in='SourceGraphic'/></feMerge></filter></defs>")
         mark = f"{outline}<g filter='url(#o)'>{mark}</g>"
+    if guessed:   # same stand-in look as mark_standin(): dashed outline and a "?" badge
+        mark += ("<rect x='-2' y='-2' width='104' height='104' rx='14' fill='none' stroke='#6B6F78' "
+                 "stroke-width='3' stroke-dasharray='9 7'/>"
+                 "<circle cx='84' cy='84' r='15' fill='#2B2D33' stroke='#fff' stroke-width='2.5'/>"
+                 "<text x='84' y='91' font-family='sans-serif' font-weight='700' font-size='21' "
+                 "text-anchor='middle' fill='#fff'>?</text>")
     return f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 108 108'>{mark}</svg>"
 
 
@@ -355,6 +405,66 @@ def svgs_to_png(pairs, size=TILE_SIZE):
             pg.wait_for_timeout(50)
             pg.screenshot(path=str(png), omit_background=True)
         b.close()
+
+
+STANDIN_INK = (107, 111, 120)    # dashed outline: mid-grey, reads on a white card and on a dark tile
+BADGE_FILL = (43, 45, 51)
+
+
+def mark_standin(png_path, framed=False):
+    """Mark an avatar PNG as a stand-in, in place: a dashed outline around the silhouette and
+    a small "?" badge, so a guessed avatar can't be mistaken for the bot's real one. The
+    silhouette is shrunk a little to leave room for the outline. framed=True (contact sheet,
+    a full dark tile) gets the badge only."""
+    from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+    im = Image.open(png_path).convert("RGBA")
+    n = im.size[0]
+    if not framed:
+        small = im.resize((int(n * 0.82), int(n * 0.82)), Image.Resampling.LANCZOS)
+        im = Image.new("RGBA", im.size, (0, 0, 0, 0))
+        im.paste(small, ((n - small.size[0]) // 2, (n - small.size[1]) // 2), small)
+        sil = im.split()[3].point(lambda a: 255 if a > 40 else 0)
+        gap, stroke = int(n * 0.012), int(n * 0.028)
+        k = lambda r: (2 * r) | 1
+        outer = sil.filter(ImageFilter.MaxFilter(k(gap + stroke)))
+        inner = sil.filter(ImageFilter.MaxFilter(k(gap)))
+        ring = ImageChops.subtract(outer, inner)
+        dashes = Image.new("L", im.size, 0)       # evenly spaced wedges around the centre
+        dd = ImageDraw.Draw(dashes)
+        count = 24
+        for i in range(count):
+            start = i * 360 / count
+            dd.pieslice((-n, -n, 2 * n, 2 * n), start, start + 360 / count * 0.56, fill=255)
+        ring = ImageChops.multiply(ring, dashes)
+        ink = Image.new("RGBA", im.size, STANDIN_INK + (255,))
+        ink.putalpha(ring)
+        im = Image.alpha_composite(im, ink)
+
+    # "?" badge, bottom right, drawn at 4x and shrunk for smooth edges
+    S, R = 4, n * 0.17
+    cx, cy = n - R * 1.05, n - R * 1.05
+    big = Image.new("RGBA", (int(2 * R * S) + 8, int(2 * R * S) + 8), (0, 0, 0, 0))
+    d = ImageDraw.Draw(big)
+    c = R * S + 4
+    d.ellipse((c - R * S, c - R * S, c + R * S, c + R * S), fill=(255, 255, 255, 255))
+    r = R * S * 0.90
+    d.ellipse((c - r, c - r, c + r, c + r), fill=BADGE_FILL + (255,))
+    w = R * S * 0.17                                 # stroke width of the "?"
+    ar, acy = R * S * 0.30, c - R * S * 0.22
+    d.arc((c - ar, acy - ar, c + ar, acy + ar), 180, 70, fill=(255, 255, 255, 255), width=int(w))
+    import math
+    px, py = c + ar * math.cos(math.radians(70)), acy + ar * math.sin(math.radians(70))
+    sy = c + R * S * 0.16
+    d.line((px, py, c, sy), fill=(255, 255, 255, 255), width=int(w))
+    for x, y in ((px, py), (c, sy), (c - ar, acy)):  # round the line ends
+        d.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=(255, 255, 255, 255))
+    dr = R * S * 0.095
+    dy = c + R * S * 0.50
+    d.ellipse((c - dr, dy - dr, c + dr, dy + dr), fill=(255, 255, 255, 255))
+    badge = big.resize((big.size[0] // S, big.size[1] // S), Image.Resampling.LANCZOS)
+    im.alpha_composite(badge, (int(cx - badge.size[0] / 2), int(cy - badge.size[1] / 2)))
+    im.save(png_path, "PNG")
 
 
 def profile_look(agent_id):
@@ -398,15 +508,7 @@ def resolve(agent_id, icons_dir, framed=False, avoid=()):
         missing = " and ".join(n for n, v in (("avatarShape", pshape), ("avatarColor", pcolor)) if not v)
         note = f"no {missing} in profile, picked {shape} {cname} from the agent id"
 
-    src = None
-    for folder in [AVATARS_DIR] + ([AVATAR_CACHE] if AVATAR_CACHE else []):   # this clone first, then the box cache
-        for ext in ("png", "webp", "svg"):
-            f = folder / f"{agent_id}.{ext}"
-            if f.exists():
-                src = f
-                break
-        if src:
-            break
+    src, source = find_export(agent_id)
 
     if src and src.suffix.lower() in {".png", ".webp"}:
         dest = icons_dir / f"av-{key}.png"
@@ -437,6 +539,7 @@ def resolve(agent_id, icons_dir, framed=False, avoid=()):
             "mask": info.get("mask"),
             "export_rgb": info.get("mean"),
             "export_sat": info.get("sat"),
+            "export_source": source,
             "note": note,
         }
 
@@ -450,6 +553,7 @@ def resolve(agent_id, icons_dir, framed=False, avoid=()):
             "color": tint,
             "color_name": cname,
             "shape": prof.get("shape") or "",
+            "export_source": source,
             "note": note or "svg used as-is",
         }
 
@@ -458,6 +562,8 @@ def resolve(agent_id, icons_dir, framed=False, avoid=()):
     outline = SHAPES_DIR / f"{shape}.png"
     if outline.exists():
         info = render_avatar(outline, tint, icons_dir / f"av-{key}.png", force_kind="stencil", framed=framed)
+        if guessed:
+            mark_standin(icons_dir / f"av-{key}.png", framed=framed)
         return {
             "kind": "standin",
             "icon": f"av-{key}",
@@ -467,9 +573,10 @@ def resolve(agent_id, icons_dir, framed=False, avoid=()):
             "shape": shape,
             "mask": info.get("mask"),
             "guessed": guessed,
-            "note": (note + "; " if note else "") + "stand-in from the app's outline (no export)",
+            "note": (note + "; " if note else "") + "stand-in from the app's outline (no export)"
+                    + ("; MARKED as a guess (dashed outline, ?)" if guessed else ""),
         }
-    (icons_dir / f"av-{key}.svg").write_text(mark_svg(shape, tint), encoding="utf-8")
+    (icons_dir / f"av-{key}.svg").write_text(mark_svg(shape, tint, guessed=guessed), encoding="utf-8")
     return {
         "kind": "mark",
         "icon": f"av-{key}",
@@ -478,7 +585,8 @@ def resolve(agent_id, icons_dir, framed=False, avoid=()):
         "color_name": cname,
         "shape": shape,
         "guessed": guessed,
-        "note": (note + "; " if note else "") + "stand-in SVG (no PNG export)",
+        "note": (note + "; " if note else "") + "stand-in SVG (no PNG export)"
+                + ("; MARKED as a guess (dashed outline, ?)" if guessed else ""),
     }
 
 
@@ -571,14 +679,13 @@ def contact_sheet(dest, names=None):
 
 
 def has_export(agent_id):
-    """Is a collected avatar on hand for this bot (this clone's avatars/ or the box store)?"""
-    folders = [AVATARS_DIR] + ([AVATAR_CACHE] if AVATAR_CACHE else [])
-    return any((f / f"{agent_id}.{ext}").exists() for f in folders for ext in ("png", "webp", "svg"))
+    """Is an avatar on hand for this bot: verified in the store, or a file in AVATARS_DIR?"""
+    return find_export(agent_id)[0] is not None
 
 
 def needs_collecting():
     """[(agent_id, name)] of bots whose avatar the diagram would have to guess: no shape or
-    colour in their profile, and no avatar collected on this box yet."""
+    colour in their profile, and no avatar collected (or placed in AVATARS_DIR) yet."""
     return [(aid, name) for aid, name in list_agents()
             if not all(profile_look(aid)) and not has_export(aid)]
 
@@ -598,10 +705,13 @@ if __name__ == "__main__":
         if not todo:
             print("all avatars covered: every bot has a profile shape and colour, or a collected avatar")
         else:
-            print(f"{len(todo)} bot(s) need their avatar collected (AGENTS.md step 5); save each as avatars/<agent-id>.png:")
+            print(f"{len(todo)} bot(s) need their avatar collected. This is REQUIRED (AGENTS.md step 5):")
+            print("their avatars would be guesses, drawn with a dashed outline and a '?'.")
             for aid, name in todo:
                 print(f"  {aid}  {name}")
-        print(f"(shared avatar store: {AVATAR_CACHE or 'off'})")
+            print("Collect one bot at a time: collect_avatar.py --begin <id>, the bot runs UpdateAvatar copy,")
+            print("then collect_avatar.py <id>.")
+        print(f"(verified avatar store: {collector_dir()}{'' if AVATAR_STORE else ' (no box store; using this clone)'})")
     elif a.sheet:
         contact_sheet(a.sheet)
     else:

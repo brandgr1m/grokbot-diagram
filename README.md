@@ -22,7 +22,7 @@ The bot then:
 2. finds your bots (`discover.py`)
 3. reads their chat histories from today
 4. fills in a JSON spec
-5. collects any avatars the diagram would otherwise guess (usually none)
+5. collects the real avatar of any bot whose profile has no shape or colour (`collect_avatar.py`; required, one bot at a time)
 6. renders the PNG (`make_diagram.py`)
 7. checks the PNG and sends it to you
 
@@ -33,7 +33,9 @@ Some other requests that work:
 - "Make a public copy I can post." The bot rewords anything private first.
 - "Add our real avatars." The bot collects each one, one bot at a time.
 
-**Avatars come out right without collecting them.** Each bot is drawn from its profile's avatar shape and colour, using the app's own outline for each shape (`avatar_shapes/`). For any bot with a shape and colour set, that's identical to its real avatar. The exception is a bot whose profile has no shape or colour. The app picks its look without storing it anywhere a bot can read, so `avatars.py --check` lists those bots and your bot collects their real avatars once. They're kept in a shared store on your box (`/workspace/.grokbot-diagram/avatars/`), so later diagrams, even from a fresh clone, already have them.
+**Avatars come out right without collecting only for bots that have a shape and a colour in their profile.** Each such bot is drawn from its profile's avatar shape and colour, using the app's own outline for each shape (`avatar_shapes/`), which is identical to its real avatar. A bot whose profile has **no shape or colour** (the app picks its look without storing it anywhere a bot can read) can only be guessed, and a guess is often wrong. So collecting is **required** for those bots: `avatars.py --check` lists them, and your bot collects each real avatar once with `collect_avatar.py`, one bot at a time (AGENTS.md step 5). Collected avatars are kept in a per-box store, `/workspace/grokbot-diagram-data/avatars/`, so later diagrams, even from a fresh clone, already have them.
+
+Until a bot is collected, its avatar is drawn as an obvious stand-in, with a dashed outline and a "?" badge (also in `--public` copies), and `make_diagram.py` prints a loud warning. `--strict-avatars` makes the render fail instead.
 
 ### A dedicated diagram bot
 
@@ -45,7 +47,7 @@ Then ask it "make today's diagram". Nothing in the description is tied to one pe
 
 ## Privacy
 
-Nothing in this repo uploads or publishes anything. Your spec, avatars and PNGs stay in `out/` and `avatars/` on your bot's computer. Both folders are git-ignored. A public copy (`--public`) replaces lines you list in the spec's `redact` map. The bot is told to check every line for health, money, addresses and other people's names before you post.
+Nothing in this repo uploads or publishes anything. Your spec, avatars and PNGs stay in `out/`, `avatars/` and the per-box avatar store on your bot's computer. Both folders are git-ignored. A public copy (`--public`) replaces lines you list in the spec's `redact` map. The bot is told to check every line for health, money, addresses and other people's names before you post.
 
 ## Run it yourself
 
@@ -66,9 +68,22 @@ D=out/$(date +%F)                              # today's file, e.g. out/2026-12-
 Options:
 
 - `--no-dark`: light version only.
-- `--avatars DIR`: avatar folder (default `./avatars`).
+- `--avatars DIR`: folder of avatar PNGs named `<agent-id>.png` (default `./avatars`). Verified avatars in the per-box store are used first.
+- `--strict-avatars`: fail (exit 3, nothing rendered) if any avatar would be a guess.
 - `--keep-html`: keep the work files.
 - `GROKBOT_AGENTS_DIR`: where `discover.py` looks for bot profiles (default `/home/box/agent-data/agents`).
+- `GROKBOT_AVATAR_STORE`: the verified avatar store (default `/workspace/grokbot-diagram-data/avatars`, or `./avatars` where there is no `/workspace`; `""` turns the box store off).
+
+### Collecting an avatar
+
+```bash
+.venv/bin/python avatars.py --check                       # which bots need it
+.venv/bin/python collect_avatar.py --begin <agent-id>     # 1. before the bot exports
+# 2. that bot runs UpdateAvatar with action "copy" (writes /workspace/profile-picture.png)
+.venv/bin/python collect_avatar.py <agent-id>             # 3. check and collect
+```
+
+`/workspace/profile-picture.png` is shared by every bot on the box and never cleared, so step 3 accepts it only if it was written after step 1 (newer modification time, unchanged during the copy), is a real image, and isn't identical to another bot's avatar. It copies the picture into the store and records the time, md5, source and method in the store's `manifest.json`. Only avatars the manifest vouches for are drawn from the store; a stray file there is ignored. `--since TIME` is a one-step form, `--status` and `--cancel` do what they say, and `--help` has the rest.
 
 ## Tests
 
@@ -76,12 +91,14 @@ Options:
 bash setup.sh && bash tests/smoke.sh     # ends with SMOKE OK
 ```
 
-The smoke test checks four things:
+The smoke test checks these things:
 
 - the example renders with all 8 avatars
 - `discover.py` finds the bots and the hub on a fake box
 - `--public` swaps in the redact wording
 - a broken spec is rejected
+- guessed avatars are marked, and `--strict-avatars` fails on them
+- `collect_avatar.py` accepts a fresh export, and rejects a leftover, a duplicate and a missing `--begin`
 
 GitHub Actions runs it on every push, on a fresh Ubuntu machine. Each run's renders can be downloaded as the `renders` artifact.
 
