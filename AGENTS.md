@@ -27,7 +27,7 @@ Read each bot's chat history from today, in the owner's time zone. Don't message
 - **Tools.** Call `ReadTranscript` with each bot's `agent` id (`.venv/bin/python discover.py --list` prints every id with its name). `SearchTranscripts` helps find earlier parts of a busy day. If you have neither tool, nor any other way to read other bots' histories, stop and tell your owner; don't guess at what the bots did.
 - **Page back to midnight.** One read returns only about the last 50–70 messages. Keep paging back through each history until the timestamps go past midnight, so you don't miss the morning.
 - **Timestamps.** Only the owner's messages carry timestamps. A bot's reply belongs to the day of the owner message just before it.
-- **Skip housekeeping.** A history that only shows an avatar copy (or this diagram's own setup) today counts as idle.
+- **Skip housekeeping.** A bot whose only activity today was copying its avatar for this diagram counts as idle. Anything the owner asked a bot to do counts as real work, even if it's about this diagram (a redesign, a test run, copying the tool to a PC).
 
 For each bot, note:
 
