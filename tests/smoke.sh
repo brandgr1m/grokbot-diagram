@@ -31,25 +31,16 @@ EOF
 
 step "discover.py on a fake box"
 FAKE="$OUT/box"
-"$VPY" - "$FAKE" <<'EOF'
-import json, pathlib, sys
-from PIL import Image, ImageDraw
-root = pathlib.Path(sys.argv[1])
-bots = [("f0000001-0000-4000-8000-000000000001", "Orchestrator", (0, 0, 0)),
-        ("f0000002-0000-4000-8000-000000000002", "Flight Agent", (28, 195, 176)),
-        ("f0000003-0000-4000-8000-000000000003", "Mystery Helper", (169, 126, 254))]
-for aid, name, rgb in bots:
-    d = root / "agents" / aid; d.mkdir(parents=True)
-    (d / "profile.json").write_text(json.dumps({"name": name}))
-    im = Image.new("RGBA", (512, 512), (0, 0, 0, 0)); dr = ImageDraw.Draw(im)
-    dr.ellipse((60, 60, 452, 452), fill=rgb + (255,))
-    dr.ellipse((170, 200, 230, 260), fill=(0, 0, 0, 0)); dr.ellipse((282, 200, 342, 260), fill=(0, 0, 0, 0))
-    (root / "avatars").mkdir(exist_ok=True); im.save(root / "avatars" / f"{aid}.png")
-EOF
+"$VPY" tests/make_fake_box.py "$FAKE" --exports
 export GROKBOT_AGENTS_DIR="$FAKE/agents"
 "$VPY" discover.py --date 2026-03-02 --out "$OUT/disc.json" | tee "$OUT/disc.log"
-grep -q "hub found, 2 bots" "$OUT/disc.log" || fail "discover did not find the hub and 2 bots"
+grep -q "hub found, 6 bots" "$OUT/disc.log" || fail "discover did not find the hub and 6 bots"
 grep -q "flight .*\[plane\]" "$OUT/disc.log" || fail "icon guess for Flight Agent was not 'plane'"
+
+step "an all-idle spec straight from discover.py renders, with a warning"
+"$VPY" make_diagram.py "$OUT/disc.json" "$OUT/idle.png" --no-dark --avatars "$FAKE/avatars" >"$OUT/idle.log" 2>&1 \
+  || { tail -5 "$OUT/idle.log"; fail "all-idle render failed"; }
+grep -q "every bot is idle" "$OUT/idle.log" || fail "no warning for an all-idle spec"
 
 step "fill the discovered spec and render with --public"
 "$VPY" - "$OUT/disc.json" <<'EOF'
@@ -65,7 +56,44 @@ EOF
 [ -s "$OUT/disc-public.png" ] || fail "public render missing"
 grep -q "Watched fares: no drop" "$OUT/disc-public.html" || fail "--public did not apply the redact text"
 if grep -q "Lisbon" "$OUT/disc-public.html"; then fail "--public left the private wording in"; fi
+
+step "stand-ins when there are no avatar exports"
+"$VPY" make_diagram.py "$OUT/disc.json" "$OUT/standin.png" --no-dark --keep-html --avatars "$OUT/no-exports" | tee "$OUT/standin.log"
+n=$(grep -c "^avatar .* mark " "$OUT/standin.log" || true)
+[ "$n" -eq 7 ] || fail "expected 7 stand-in marks (6 bots + hub), got $n"
+grep -q "^avatar xgrowth .*shape=blob" "$OUT/standin.log" || fail "a bot with no avatarShape did not get the blob stand-in"
+grep -c "fill='#141518'" "$OUT/standin.work/icons/"av-*.svg 2>/dev/null | grep -q ":0$" && fail "a stand-in has no eyes" || true
+
+step "contact sheet shows stand-ins, not black tiles"
+"$VPY" - "$OUT" <<'EOF'
+import pathlib, sys
+import avatars as A
+out = pathlib.Path(sys.argv[1])
+A.AVATARS_DIR = out / "no-exports"
+A.contact_sheet(out / "sheet.png")
+from PIL import Image
+im = Image.open(out / "sheet.png").convert("RGB")
+cell, gap, label_h, top, cols = 200, 28, 72, 92, 4
+dark = []
+for i, (aid, name) in enumerate(A.list_agents()):
+    row, col = divmod(i, cols)
+    x = gap + col * (cell + gap) + cell // 2
+    y = top + gap + row * (cell + label_h + gap) + int(cell * 0.68)
+    if sum(im.getpixel((x, y))) < 120:
+        dark.append(name)
+assert not dark, f"black tiles on the contact sheet: {dark}"
+print("sheet ok")
+EOF
 unset GROKBOT_AGENTS_DIR
+
+step "two renders at the same time don't clobber each other's avatars"
+"$VPY" make_diagram.py examples/example.json "$OUT/par-a.png" --no-dark --avatars examples/avatars >"$OUT/par-a.log" 2>&1 &
+pa=$!
+"$VPY" make_diagram.py examples/example.json "$OUT/par-b.png" --no-dark --avatars examples/avatars >"$OUT/par-b.log" 2>&1 &
+pb=$!
+wait $pa || { tail -3 "$OUT/par-a.log"; fail "parallel render A failed"; }
+wait $pb || { tail -3 "$OUT/par-b.log"; fail "parallel render B failed"; }
+[ -s "$OUT/par-a.png" ] && [ -s "$OUT/par-b.png" ] || fail "a parallel render left no PNG"
 
 step "spec validation rejects a bot that is in no group"
 "$VPY" - "$OUT/bad.json" <<'EOF'
