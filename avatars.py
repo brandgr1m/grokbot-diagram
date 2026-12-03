@@ -300,7 +300,12 @@ def resolve(agent_id, icons_dir, framed=False):
     tint, cname = color_hex(prof.get("color") or "")
     note = ""
     if not (prof.get("color") or ""):
-        note = "no avatarColor in profile; used neutral light gray"
+        # No colour set: pick one from the palette by agent id, so bots without a colour
+        # don't all look alike. Same bot -> same colour every day.
+        pool = [c for c in MARKS["colors"] if c not in ("black", "gray")]
+        cname = pool[int(hashlib.md5(agent_id.encode()).hexdigest(), 16) % len(pool)]
+        tint = MARKS["colors"][cname]
+        note = f"no avatarColor in profile; picked {cname} from the agent id"
 
     src = None
     for ext in ("png", "webp", "svg"):
