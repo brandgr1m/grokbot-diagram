@@ -25,6 +25,7 @@ from collections import Counter
 ROOT = pathlib.Path(__file__).resolve().parent
 AGENTS_DIR = pathlib.Path(os.environ.get("GROKBOT_AGENTS_DIR", "/home/box/agent-data/agents"))
 AVATARS_DIR = ROOT / "avatars"
+SHAPES_DIR = ROOT / "avatar_shapes"   # the app's outline for each avatarShape, for stand-ins
 MARKS = json.loads((ROOT / "avatar_marks.json").read_text(encoding="utf-8"))
 TILE_RGB = (18, 19, 22)          # near-black tile, used only on the contact sheet
 EYE_RGB = (20, 21, 24)           # #141518, eye cutouts on the diagram (no tile behind)
@@ -302,7 +303,7 @@ def resolve(agent_id, icons_dir, framed=False):
     if not (prof.get("color") or ""):
         # No colour set: pick one from the palette by agent id, so bots without a colour
         # don't all look alike. Same bot -> same colour every day.
-        pool = [c for c in MARKS["colors"] if c not in ("black", "gray")]
+        pool = [c for c in MARKS["colors"] if c not in ("black", "gray")]   # real app colours only
         cname = pool[int(hashlib.md5(agent_id.encode()).hexdigest(), 16) % len(pool)]
         tint = MARKS["colors"][cname]
         note = f"no avatarColor in profile; picked {cname} from the agent id"
@@ -359,10 +360,29 @@ def resolve(agent_id, icons_dir, framed=False):
             "note": note or "svg used as-is",
         }
 
-    # No export: draw a stand-in from the profile's shape and colour (blob / light gray if unset).
-    shape = prof.get("shape") if prof.get("shape") in MARKS["shapes"] else DEFAULT_SHAPE
-    if shape != prof.get("shape"):
-        note = (note + "; " if note else "") + f"no known avatarShape, used {DEFAULT_SHAPE}"
+    # No export: a stand-in from the profile's shape and colour. With the app's own outline for
+    # that shape (avatar_shapes/<shape>.png) it looks exactly like the export would; a profile
+    # with no shape gets one picked from the agent id.
+    shape = prof.get("shape") or ""
+    if shape not in MARKS["shapes"]:
+        have = sorted(p.stem for p in SHAPES_DIR.glob("*.png")) or [DEFAULT_SHAPE]
+        picked = have[int(hashlib.md5((agent_id + ":shape").encode()).hexdigest(), 16) % len(have)]
+        note = (note + "; " if note else "") + (f"no avatarShape, picked {picked} from the agent id" if not shape
+                                                 else f"unknown avatarShape '{shape}', used {picked}")
+        shape = picked
+    outline = SHAPES_DIR / f"{shape}.png"
+    if outline.exists():
+        info = render_avatar(outline, tint, icons_dir / f"av-{key}.png", force_kind="stencil", framed=framed)
+        return {
+            "kind": "standin",
+            "icon": f"av-{key}",
+            "color": tint,
+            "accent": accent_hex(tint),
+            "color_name": cname,
+            "shape": shape,
+            "mask": info.get("mask"),
+            "note": (note + "; " if note else "") + "stand-in from the app's outline (no export)",
+        }
     (icons_dir / f"av-{key}.svg").write_text(mark_svg(shape, tint), encoding="utf-8")
     return {
         "kind": "mark",

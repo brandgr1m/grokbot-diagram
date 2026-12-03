@@ -1,14 +1,16 @@
 {
-  "_note": "Colour map for tinting stencil exports (avatars/<agent-id>.png) onto a near-black rounded tile. 'black' is off-white because the app shows a black-marked bot as a light shape with dark eye cutouts. orange is sampled from Claude Agent's unique pre-tinted export (#FF781C). Other hexes are tasteful saturated stands-ins; the app does not store exact colour values on the box. The 'shapes' SVGs are fallbacks only, used if no PNG export exists.",
+  "_note": "Colour names from a bot's profile (avatarColor) mapped to the exact fills the Grok Bot app bakes into avatar exports, sampled from real exports. 'black' is drawn off-white, as the app shows a black mark as a light shape with dark eyes. avatar_shapes/<shape>.png holds the app's outline for each avatarShape; stand-ins are that outline in this colour. The 'shapes' SVGs below are a last fallback only, for a shape name with no outline file.",
   "colors": {
     "black": "#F3F0E8",
-    "gray": "#C8CAD0",
-    "blue": "#3D8BFF",
+    "gray": "#959595",
+    "blue": "#2A92FE",
     "orange": "#FF781C",
-    "violet": "#8B5CFF",
-    "brown": "#D4893A",
-    "yellow": "#F5C400",
-    "cyan": "#2EC9D6"
+    "violet": "#A97EFE",
+    "brown": "#A27952",
+    "yellow": "#FFAF38",
+    "cyan": "#1CC3B0",
+    "pink": "#FF5EB1",
+    "red": "#FF3E51"
   },
   "shapes": {
     "square": "<rect x='14' y='14' width='72' height='72' rx='16'/>",
