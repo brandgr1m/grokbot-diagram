@@ -331,6 +331,8 @@ def edges(spec, m):
 
 # ---------------------------------------------------------------- main
 def main():
+    for stream in (sys.stdout, sys.stderr):   # non-UTF-8 consoles (Windows) choke on arrows
+        stream.reconfigure(encoding="utf-8", errors="replace")
     global THEME, CANVAS_W, PAGE_PAD
     ap = argparse.ArgumentParser()
     ap.add_argument("spec"); ap.add_argument("out")
