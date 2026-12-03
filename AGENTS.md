@@ -59,7 +59,6 @@ Once they're in `avatars/`, the next render uses them. You can check them all wi
 Options:
 
 - Leave out `--no-dark` to also get `out/YYYY-MM-DD-dark.png`.
-- `--theme print` gives a 1080px-wide editorial look, good for posting.
 - `--public` applies the spec's `redact` map; see step 8.
 
 ## 7. Look at it before sending
@@ -74,7 +73,7 @@ Fix the spec and render again if anything is wrong. Then send the PNG to your ow
 
 ## 8. Public copies (only when the owner asks for one to post)
 
-Before running `--public`, read every line as a stranger would. Health, money amounts, addresses, other people's names, and the names of private sites or vendors must not appear. Put a safer wording for each such line in `redact.text`, as `{"exact line": "public wording"}`. Use `redact.services` to swap a bot's logos, as `{"<bot id>": ["home"]}`. Render with `--theme print --public`, open the PNG, and check again.
+Before running `--public`, read every line as a stranger would. Health, money amounts, addresses, other people's names, and the names of private sites or vendors must not appear. Put a safer wording for each such line in `redact.text`, as `{"exact line": "public wording"}`. Use `redact.services` to swap a bot's logos, as `{"<bot id>": ["home"]}`. Render with `--public`, open the PNG, and check again.
 
 ## Rules
 
