@@ -22,7 +22,14 @@ This writes `out/YYYY-MM-DD.json` with every bot on the box, named for today's d
 
 ## 3. Find out what each bot did today
 
-Read each bot's chat history from today, in the owner's time zone. Use the `agent` id that discover.py wrote for each bot (`.venv/bin/python discover.py --list` prints every id with its name). Pass that id to whatever tool you have for reading another bot's transcript or conversation. If you have no tool that reads other bots' histories, stop and tell your owner; don't guess at what the bots did. Don't message the bots to ask; their histories are enough. For each bot, note:
+Read each bot's chat history from today, in the owner's time zone. Don't message the bots to ask; their histories are enough.
+
+- **Tools.** Call `ReadTranscript` with each bot's `agent` id (`.venv/bin/python discover.py --list` prints every id with its name). `SearchTranscripts` helps find earlier parts of a busy day. If you have neither tool, nor any other way to read other bots' histories, stop and tell your owner; don't guess at what the bots did.
+- **Page back to midnight.** One read returns only about the last 50–70 messages. Keep paging back through each history until the timestamps go past midnight, so you don't miss the morning.
+- **Timestamps.** Only the owner's messages carry timestamps. A bot's reply belongs to the day of the owner message just before it.
+- **Skip housekeeping.** A history that only shows an avatar copy (or this diagram's own setup) today counts as idle.
+
+For each bot, note:
 
 - **What it did or produced.** Outcomes, not process. Example: "Booked the dentist for Mar 9", not "Checked the calendar and then searched for times".
 - **Anything waiting on the owner.** Only a decision or action that only the owner can take, such as approving, paying, picking, or replying.
@@ -45,7 +52,7 @@ Edit `out/YYYY-MM-DD.json`:
 
 ## 5. Avatars (optional, makes it look like the app)
 
-Without exports, each bot gets a stand-in: its profile's shape and colour with eyes, or a gray blob if the profile has no shape. That's fine to send. To show the bots' real avatars, collect each export into `avatars/<agent-id>.png`. Do it **one bot at a time**: `UpdateAvatar` with `action: "copy"` always writes the same `/workspace/profile-picture.png`, so two bots copying at once overwrite each other's pictures.
+You usually don't need this step. Without exports, each bot is drawn from its profile's `avatarShape` and `avatarColor` using the app's own outline for that shape (`avatar_shapes/`), which looks the same as its real avatar. Only a bot whose profile has no shape or colour gets a guess, picked from its id; `make_diagram.py` prints `picked ... from the agent id` for those. Collect real avatars only for those bots, or when the owner asks. Put each export in `avatars/<agent-id>.png`. Do it **one bot at a time**: `UpdateAvatar` with `action: "copy"` always writes the same `/workspace/profile-picture.png`, so two bots copying at once overwrite each other's pictures.
 
 0. If `/workspace/profile-picture.png` already exists, it belongs to whichever bot copied last. Never save it as anyone's avatar. Note its `md5sum` first, so you can tell it apart from a fresh copy.
 1. Ask only bot N to run `UpdateAvatar` `copy`, then right away run `cp /workspace/profile-picture.png <repo>/avatars/<its agent id>.png`, and reply with the `md5sum` of both files. It must not change its avatar.

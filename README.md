@@ -30,7 +30,7 @@ Some other requests that work:
 - "Make a public copy I can post." The bot rewords anything private first.
 - "Add our real avatars." The bot collects each one, one bot at a time.
 
-**Blobs instead of avatars?** That's expected, not a failed install. Until a bot's real avatar is collected into `avatars/`, it's drawn as a stand-in: its profile's shape and colour, with eyes. A bot with no shape set is a blob in a colour picked from its id. Ask your bot to "add our real avatars" to replace them.
+**Avatars come out right without collecting them.** Each bot is drawn from its profile's avatar shape and colour, using the app's own outline for each shape (`avatar_shapes/`). For any bot with a shape and colour set, that's identical to its real avatar. A bot whose profile has no shape or colour gets a guess picked from its id. Ask your bot to "add our real avatars" to get those exactly right.
 
 ## Privacy
 
@@ -133,4 +133,4 @@ Known limits:
 
 This project is more or less a fork of **[caru-ini/stack-diagram](https://github.com/caru-ini/stack-diagram)** by caru-ini (MIT). From it come the diagram style, the HTML build step, the Chromium PNG renderer, the icon fetcher and the bundled fonts. [skill/README.md](skill/README.md) lists which files came from it and what changed, and its license is kept in [skill/LICENSE](skill/LICENSE). Thank you, caru-ini.
 
-Logos come from svgl, devicon, Lucide and official sources. The fonts (Geist, JetBrains Mono) are under the OFL; their licenses are in `skill/assets/fonts/`. This repo is MIT ([LICENSE](LICENSE)).
+The avatar outlines in `avatar_shapes/` and the example avatars in `examples/avatars/` are Grok Bot app avatar art, taken from the author's own bots' exports. Logos come from svgl, devicon, Lucide and official sources. The fonts (Geist, JetBrains Mono) are under the OFL; their licenses are in `skill/assets/fonts/`. This repo is MIT ([LICENSE](LICENSE)).
